@@ -51,9 +51,9 @@
         <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
             <fileNamePattern>${log.path}/debug-%d{yyyy-MM-dd}.%i.log</fileNamePattern>
             <!-- each file should be at most 20MB, keep 2 days worth of history, but at most 2GB -->
-            <maxFileSize>20MB</maxFileSize>
+            <maxFileSize>10MB</maxFileSize>
             <maxHistory>2</maxHistory>
-            <totalSizeCap>2GB</totalSizeCap>
+            <totalSizeCap>100MB</totalSizeCap>
         </rollingPolicy>
         <filter class="ch.qos.logback.classic.filter.LevelFilter">
             <level>debug</level>
@@ -72,9 +72,9 @@
         <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
             <fileNamePattern>${log.path}/info-%d{yyyy-MM-dd}.%i.log</fileNamePattern>
             <!-- each file should be at most 20MB, keep 2 days worth of history, but at most 2GB -->
-            <maxFileSize>20MB</maxFileSize>
+            <maxFileSize>10MB</maxFileSize>
             <maxHistory>2</maxHistory>
-            <totalSizeCap>2GB</totalSizeCap>
+            <totalSizeCap>100MB</totalSizeCap>
         </rollingPolicy>
         <filter class="ch.qos.logback.classic.filter.LevelFilter">
             <level>info</level>
@@ -93,9 +93,9 @@
         <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
             <fileNamePattern>${log.path}/warn-%d{yyyy-MM-dd}.%i.log</fileNamePattern>
             <!-- each file should be at most 20MB, keep 2 days worth of history, but at most 2GB -->
-            <maxFileSize>20MB</maxFileSize>
+            <maxFileSize>10MB</maxFileSize>
             <maxHistory>2</maxHistory>
-            <totalSizeCap>2GB</totalSizeCap>
+            <totalSizeCap>100MB</totalSizeCap>
         </rollingPolicy>
         <filter class="ch.qos.logback.classic.filter.LevelFilter">
             <level>warn</level>
@@ -114,9 +114,9 @@
         <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
             <fileNamePattern>${log.path}/error-%d{yyyy-MM-dd}.%i.log</fileNamePattern>
             <!-- each file should be at most 20MB, keep 2 days worth of history, but at most 2GB -->
-            <maxFileSize>20MB</maxFileSize>
+            <maxFileSize>10MB</maxFileSize>
             <maxHistory>2</maxHistory>
-            <totalSizeCap>2GB</totalSizeCap>
+            <totalSizeCap>100MB</totalSizeCap>
         </rollingPolicy>
         <filter class="ch.qos.logback.classic.filter.LevelFilter">
             <level>ERROR</level>
