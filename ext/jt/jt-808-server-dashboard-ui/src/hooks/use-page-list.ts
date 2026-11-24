@@ -4,22 +4,24 @@ import useSWR from "swr";
 import { Session } from "@/types";
 import { request } from "@/utils/request.ts";
 
+type PageListResponse<T> = {
+  total: number;
+  data: T[];
+};
+
 export const usePageList = <T = Session>(
   path: string,
-  initPerPage?: number,
+  pageSize?: number,
   extraParams?: Record<string, string | boolean | undefined>,
 ) => {
   const [page, setPage] = useState(1);
-  const rowsPerPage = initPerPage || 10;
+  const rowsPerPage = pageSize || 10;
   const extraKey = extraParams ? JSON.stringify(extraParams) : "";
   const swrKey = [path, page, rowsPerPage, extraKey] as const;
-  const { data, isLoading, mutate } = useSWR<{
-    total: number;
-    data: T[];
-  }>(
+  const { data, isLoading, isValidating, mutate } = useSWR(
     swrKey,
-    () =>
-      request({
+    async () => {
+      const response = await request<PageListResponse<T>>({
         path,
         method: "GET",
         params: {
@@ -27,7 +29,10 @@ export const usePageList = <T = Session>(
           pageSize: rowsPerPage,
           ...extraParams,
         },
-      }),
+      });
+
+      return { ...response, receivedAt: Date.now() };
+    },
     {
       keepPreviousData: true,
     },
@@ -37,5 +42,13 @@ export const usePageList = <T = Session>(
     return data?.total ? Math.ceil(data.total / rowsPerPage) : 0;
   }, [data?.total, rowsPerPage]);
 
-  return { page, pages, tableData: data, isLoading, setPage, mutate };
+  return {
+    page,
+    pages,
+    tableData: data,
+    isLoading,
+    isValidating,
+    setPage,
+    mutate,
+  };
 };

@@ -18,49 +18,39 @@ package io.github.hylexus.xtream.codec.ext.jt808.dashboard.domain.dto;
 
 import io.github.hylexus.xtream.codec.base.web.domain.dto.PageableDto;
 import io.github.hylexus.xtream.codec.ext.jt808.spec.Jt808ProtocolVersion;
-import io.github.hylexus.xtream.codec.ext.jt808.spec.Jt808ServerType;
 import io.github.hylexus.xtream.codec.server.reactive.spec.XtreamInbound;
+import org.jspecify.annotations.Nullable;
 
 import java.util.StringJoiner;
 
 public class Jt808SessionQueryDto extends PageableDto {
-    private String terminalId;
-    private Jt808ServerType serverType;
-    private Jt808ProtocolVersion protocolVersion;
-    private XtreamInbound.Type protocolType;
+    private @Nullable String keyword;
+    private @Nullable Jt808ProtocolVersion protocolVersion;
+    private XtreamInbound.@Nullable Type protocolType;
 
-    public String getTerminalId() {
-        return terminalId;
+    public @Nullable String getKeyword() {
+        return keyword;
     }
 
-    public Jt808SessionQueryDto setTerminalId(String terminalId) {
-        this.terminalId = terminalId;
+    public Jt808SessionQueryDto setKeyword(@Nullable String keyword) {
+        this.keyword = keyword;
         return this;
     }
 
-    public Jt808ServerType getServerType() {
-        return serverType;
-    }
-
-    public Jt808SessionQueryDto setServerType(Jt808ServerType serverType) {
-        this.serverType = serverType;
-        return this;
-    }
-
-    public Jt808ProtocolVersion getProtocolVersion() {
+    public @Nullable Jt808ProtocolVersion getProtocolVersion() {
         return protocolVersion;
     }
 
-    public Jt808SessionQueryDto setProtocolVersion(Jt808ProtocolVersion protocolVersion) {
+    public Jt808SessionQueryDto setProtocolVersion(@Nullable Jt808ProtocolVersion protocolVersion) {
         this.protocolVersion = protocolVersion;
         return this;
     }
 
-    public XtreamInbound.Type getProtocolType() {
+    public XtreamInbound.@Nullable Type getProtocolType() {
         return protocolType;
     }
 
-    public Jt808SessionQueryDto setProtocolType(XtreamInbound.Type protocolType) {
+    public Jt808SessionQueryDto setProtocolType(XtreamInbound.@Nullable Type protocolType) {
         this.protocolType = protocolType;
         return this;
     }
@@ -68,8 +58,7 @@ public class Jt808SessionQueryDto extends PageableDto {
     @Override
     public String toString() {
         return new StringJoiner(", ", Jt808SessionQueryDto.class.getSimpleName() + "[", "]")
-                .add("terminalId='" + terminalId + "'")
-                .add("serverType=" + serverType)
+                .add("keyword='" + keyword + "'")
                 .add("protocolVersion=" + protocolVersion)
                 .add("protocolType=" + protocolType)
                 .toString();

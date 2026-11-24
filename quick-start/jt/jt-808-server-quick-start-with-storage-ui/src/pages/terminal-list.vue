@@ -10,7 +10,7 @@ interface PageState {
   query: {
     page: number,
     pageSize: number,
-    terminalId?: string,
+    keyword?: string,
     protocolVersion?: string,
     protocolType?: string,
   }
@@ -23,7 +23,7 @@ const pageState = reactive<PageState>({
   query: {
     page: 1,
     pageSize: 5,
-    terminalId: undefined,
+    keyword: undefined,
     protocolVersion: "",
     protocolType: ""
   },
@@ -35,7 +35,10 @@ const command8104State = reactive<{
 }>({loading: false, data: undefined, timeout: 30})
 const loadData = async () => {
   pageState.tableDataLoading = true
-  const {data, total} = await requestTerminalList(pageState.query);
+  const {data, total} = await requestTerminalList({
+    ...pageState.query,
+    keyword: pageState.query.keyword?.trim() || undefined,
+  });
   pageState.tableDataLoading = false
   pageState.data = data;
   pageState.total = total;
@@ -54,8 +57,8 @@ onMounted(async () => {
 <template>
   <el-card class="my-card">
     <el-form inline style="display: flex;align-items: center;justify-items: center;">
-      <el-form-item label="终端手机号" style="margin-bottom: 0;">
-        <el-input v-model="pageState.query.terminalId" placeholder="终端手机号" clearable/>
+      <el-form-item label="搜索" style="margin-bottom: 0;">
+        <el-input v-model="pageState.query.keyword" placeholder="终端号 / 会话 ID" clearable/>
       </el-form-item>
       <el-form-item label="协议版本" style="margin-bottom: 0;">
         <el-radio-group

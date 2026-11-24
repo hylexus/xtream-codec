@@ -58,7 +58,7 @@ export const Sidebar = ({
     <aside
       className={clsx(
         asideWidth,
-        "dashboard-sidebar relative z-50 flex h-full shrink-0 flex-col transition-[width] duration-200 ease-out",
+        "dashboard-sidebar z-50 flex h-full shrink-0 flex-col transition-[width] duration-200 ease-out",
         "md:translate-x-0",
         "fixed left-0 top-0 md:static",
         mobileOpen

@@ -20,6 +20,7 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import io.github.hylexus.xtream.codec.ext.jt808.spec.Jt808ProtocolVersion;
 import io.github.hylexus.xtream.codec.ext.jt808.spec.Jt808ServerType;
 import io.github.hylexus.xtream.codec.server.reactive.spec.XtreamInbound;
+import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
 import java.util.StringJoiner;
@@ -27,6 +28,8 @@ import java.util.StringJoiner;
 public class Jt808SessionVo {
     private String id;
     private String terminalId;
+    private @Nullable String remoteIp;
+    private @Nullable Integer remotePort;
     private Jt808ServerType serverType;
     private Jt808ProtocolVersion protocolVersion;
     private XtreamInbound.Type protocolType;
@@ -52,6 +55,24 @@ public class Jt808SessionVo {
 
     public Jt808SessionVo setTerminalId(String terminalId) {
         this.terminalId = terminalId;
+        return this;
+    }
+
+    public @Nullable String getRemoteIp() {
+        return remoteIp;
+    }
+
+    public Jt808SessionVo setRemoteIp(@Nullable String remoteIp) {
+        this.remoteIp = remoteIp;
+        return this;
+    }
+
+    public @Nullable Integer getRemotePort() {
+        return remotePort;
+    }
+
+    public Jt808SessionVo setRemotePort(@Nullable Integer remotePort) {
+        this.remotePort = remotePort;
         return this;
     }
 

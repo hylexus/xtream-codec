@@ -52,7 +52,7 @@ const jt808ProxySession = reactive<{
   total?: number,
   selectedRow?: Jt808Session | undefined,
   formData: {
-    terminalId: undefined,
+    keyword?: string,
     protocolVersion: Jt808ProtocolVersion,
     protocolType: TransportProtocolType,
     pageNumber: number,
@@ -63,7 +63,7 @@ const jt808ProxySession = reactive<{
   total: 0,
   selectedRow: undefined,
   formData: {
-    terminalId: undefined,
+    keyword: undefined,
     protocolVersion: '',
     protocolType: '',
     pageNumber: 1,
@@ -235,7 +235,7 @@ const sendCommand9102 = async () => {
 
 const loadJt808SessionList = async () => {
   const params = {
-    terminalId: jt808ProxySession.formData.terminalId,
+    keyword: jt808ProxySession.formData.keyword?.trim() || undefined,
     pageNumber: jt808ProxySession.formData.pageNumber,
     protocolType: jt808ProxySession.formData.protocolType,
     protocolVersion: jt808ProxySession.formData.protocolVersion,
@@ -531,8 +531,8 @@ onMounted(async () => {
   >
     <div>
       <el-form inline size="small" style="width: 100%; display: flex; align-items: center; justify-content: center;">
-        <el-form-item label="SIM">
-          <el-input v-model="jt808ProxySession.formData.terminalId" clearable placeholder="终端手机号"/>
+        <el-form-item label="搜索">
+          <el-input v-model="jt808ProxySession.formData.keyword" clearable placeholder="终端号 / 会话 ID"/>
         </el-form-item>
         <el-form-item label="协议">
           <el-radio-group v-model="jt808ProxySession.formData.protocolType">

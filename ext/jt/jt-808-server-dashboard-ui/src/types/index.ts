@@ -7,6 +7,8 @@ export type IconSvgProps = SVGProps<SVGSVGElement> & {
 export interface Session {
   id: string;
   terminalId: string;
+  remoteIp?: string | null;
+  remotePort?: number | null;
   serverType: string;
   protocolVersion: string;
   protocolType: string;

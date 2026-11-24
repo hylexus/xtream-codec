@@ -46,7 +46,7 @@ export const DashboardLayout = () => {
             />
           </div>
         </header>
-        <main className="min-h-0 flex-1 overflow-y-auto px-6 pb-8">
+        <main className="min-h-0 flex-1 overflow-y-auto px-6 pb-8 [container-type:size]">
           <div className="mx-auto w-full max-w-[1600px]">
             <Outlet />
           </div>

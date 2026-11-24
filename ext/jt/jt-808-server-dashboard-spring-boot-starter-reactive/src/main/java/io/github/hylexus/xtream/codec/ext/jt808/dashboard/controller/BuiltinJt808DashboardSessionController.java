@@ -26,11 +26,15 @@ import io.github.hylexus.xtream.codec.ext.jt808.spec.Jt808AttachmentSessionManag
 import io.github.hylexus.xtream.codec.ext.jt808.spec.Jt808Session;
 import io.github.hylexus.xtream.codec.ext.jt808.spec.Jt808SessionManager;
 import io.github.hylexus.xtream.codec.server.reactive.spec.XtreamSessionManager;
+import org.jspecify.annotations.Nullable;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Mono;
 
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Predicate;
 
@@ -91,25 +95,31 @@ public class BuiltinJt808DashboardSessionController {
 
     Predicate<Jt808Session> createFilter(Jt808SessionQueryDto dto) {
         Predicate<Jt808Session> predicate = it -> true;
-        if (StringUtils.hasText(dto.getTerminalId())) {
-            predicate = predicate.and(it -> it.terminalId().toLowerCase().contains(dto.getTerminalId().toLowerCase()));
+        final var protocolVersion = dto.getProtocolVersion();
+        if (protocolVersion != null) {
+            predicate = predicate.and(it -> it.protocolVersion() == protocolVersion);
         }
-        if (dto.getServerType() != null) {
-            predicate = predicate.and(it -> it.role() == dto.getServerType());
+        final var protocolType = dto.getProtocolType();
+        if (protocolType != null) {
+            predicate = predicate.and(it -> it.type() == protocolType);
         }
-        if (dto.getProtocolVersion() != null) {
-            predicate = predicate.and(it -> it.protocolVersion() == dto.getProtocolVersion());
-        }
-        if (dto.getProtocolType() != null) {
-            predicate = predicate.and(it -> it.type() == dto.getProtocolType());
+        final String keyword = dto.getKeyword();
+        if (StringUtils.hasText(keyword)) {
+            final String searchTerm = keyword.strip().toLowerCase(Locale.ROOT);
+            predicate = predicate.and(it -> it.terminalId().toLowerCase(Locale.ROOT).contains(searchTerm)
+                    || it.id().toLowerCase(Locale.ROOT).contains(searchTerm));
         }
         return predicate;
     }
 
     Jt808SessionVo convertToVo(Jt808Session it) {
+        final InetSocketAddress remoteAddress = it.remoteAddress();
+        final InetAddress remoteIp = remoteAddress.getAddress();
         return new Jt808SessionVo()
                 .setId(it.id())
                 .setTerminalId(it.terminalId())
+                .setRemoteIp(remoteIp == null ? null : remoteIp.getHostAddress())
+                .setRemotePort(remoteAddress.getPort())
                 .setServerType(it.role())
                 .setProtocolVersion(it.protocolVersion())
                 .setProtocolType(it.type())

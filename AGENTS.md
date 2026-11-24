@@ -96,6 +96,8 @@ The docs build must be run when changing referenced source snippets.
 
 ## OpenSpec Workflow
 
+OpenSpec 的 proposal、spec、design、tasks、verification 和归档文档统一使用简体中文撰写，保留 OpenSpec 规范关键字、代码、路径、API 名称和枚举值原文。
+
 Use the OpenSpec CLI and the repository-local skills for change work:
 
 ```bash
@@ -234,6 +236,14 @@ public static @Nullable String getVariable(String name) { ... }
 // Wrong — @Nullable separated from the return type by a modifier:
 // @Nullable private String name;              ← wrong
 // private @Nullable String name;              ← correct (no modifier between @Nullable and the type)
+```
+
+For nested types, place `@Nullable` immediately before the nested type name so the annotation applies to the nullable nested reference.
+
+```java
+private XtreamInbound.@Nullable Type protocolType;
+public XtreamInbound.@Nullable Type getProtocolType() { ... }
+void setProtocolType(XtreamInbound.@Nullable Type protocolType) { ... }
 ```
 
 Rationale: Per [Jspecify 1.0](https://jspecify.dev/), type-use annotations should be adjacent to the annotated type to avoid ambiguity about what they modify.
