@@ -1,19 +1,28 @@
-import {
-  Button,
-  Card,
-  Chip,
-  Input,
-  Label,
-  Spinner,
-  TextField,
-} from "@heroui/react";
-import { FC, useCallback, useMemo, useState } from "react";
+import { Button, Chip, Input, Label, TextField } from "@heroui/react";
+import { ChevronRight } from "lucide-react";
+import { FC, Key, useCallback, useMemo, useState } from "react";
 
 import { FilterOptionGroup } from "@/components/filter-option-group.tsx";
-import { ListPageFooter } from "@/components/list-page-footer.tsx";
 import { PageSection } from "@/components/page-header.tsx";
-import { Dic } from "@/types";
+import { DataTable, DataTableColumn } from "@/components/ui/data-table.tsx";
 import { usePageList } from "@/hooks/use-page-list.ts";
+import { Dic } from "@/types";
+
+type BeanMetadata = {
+  rawClass: string;
+  type: "CLASS" | "RECORD";
+  constructor: string;
+  properties?: Dic[];
+};
+
+type BeanTableItem = BeanMetadata & { id: string };
+
+const columns: DataTableColumn<BeanTableItem>[] = [
+  { key: "rawClass", label: "类名", isRowHeader: true },
+  { key: "type", label: "声明类型", width: "17%" },
+  { key: "source", label: "来源", width: "15%" },
+  { key: "properties", label: "属性数", width: "15%" },
+];
 
 const getSimpleClassName = (fullName: string) => {
   return fullName.includes(".")
@@ -114,7 +123,7 @@ const PropertyDetail: FC<{ property: Dic }> = ({ property }) => {
   }, [p.condition]);
 
   return (
-    <div className="flex flex-col gap-2 overflow-x-auto rounded-md border border-border bg-background-tertiary/90 p-3 font-mono text-xs">
+    <div className="flex flex-col gap-2 rounded-md border border-border bg-background-tertiary/90 p-3 font-mono text-xs wrap-anywhere">
       {p.desc && (
         <div className={comment + " italic"}>
           {"// "}
@@ -224,12 +233,13 @@ const PropertyRow: FC<{ property: Dic }> = ({ property }) => {
   return (
     <div className="border-b border-border last:border-b-0">
       <Button
-        className="h-auto min-h-8 w-full justify-between px-2 py-1"
+        aria-expanded={expanded}
+        className="h-auto min-h-8 w-full flex-wrap justify-between gap-y-1 px-2 py-1 text-left whitespace-normal"
         size="sm"
         variant="ghost"
         onPress={() => setExpanded(!expanded)}
       >
-        <span className="font-mono text-sm">
+        <span className="min-w-0 font-mono text-sm wrap-anywhere">
           <span className={keyword}>private</span>{" "}
           <span className={type}>{typeName}</span>{" "}
           <span className={field}>{propName}</span>
@@ -240,7 +250,7 @@ const PropertyRow: FC<{ property: Dic }> = ({ property }) => {
             </span>
           )}
         </span>
-        <div className="flex gap-1 flex-wrap">
+        <span className="flex min-w-0 flex-wrap gap-1">
           {getterImpl && (
             <Chip color="accent" size="sm" variant="soft">
               {getterImpl}
@@ -248,6 +258,7 @@ const PropertyRow: FC<{ property: Dic }> = ({ property }) => {
           )}
           {property.codec?.name && (
             <Chip
+              className="max-w-full wrap-anywhere"
               color={property.codec?.isBuiltIn === true ? "success" : "warning"}
               size="sm"
               variant="soft"
@@ -290,7 +301,7 @@ const PropertyRow: FC<{ property: Dic }> = ({ property }) => {
               {property.condition?.type}
             </Chip>
           )}
-        </div>
+        </span>
       </Button>
       {expanded && (
         <div className="pl-4">
@@ -301,64 +312,19 @@ const PropertyRow: FC<{ property: Dic }> = ({ property }) => {
   );
 };
 
-const BeanCard: FC<{ item: Dic }> = ({ item }) => {
-  const [expanded, setExpanded] = useState(false);
-  const { keyword, field } = BEAN_CODE_SYNTAX;
-  const properties = (item.properties as Dic[]) || [];
-  const typeName = getSimpleClassName(item.rawClass as string);
-  const fullClassName = item.rawClass as string;
-  const isRecord = item.type === "RECORD";
-
+const BeanDetail: FC<{ item: BeanMetadata }> = ({ item }) => {
   return (
-    <Card className="mb-2 w-full flex-shrink-0">
-      <Card.Content className="w-full p-0">
-        <Button
-          className="h-auto min-h-12 w-full justify-between bg-transparent px-3 py-2"
-          variant="secondary"
-          onPress={() => setExpanded(!expanded)}
-        >
-          <div className="flex items-center gap-2">
-            <span
-              className={`transition-transform ${expanded ? "rotate-90" : ""} text-xs`}
-            >
-              ▶
-            </span>
-            <span className="font-mono text-sm">
-              <span className={keyword}>public</span>{" "}
-              <span className={keyword}>{isRecord ? "record" : "class"}</span>{" "}
-              <span className={field}>{typeName}</span>
-            </span>
-            {fullClassName.includes("io.github.hylexus.xtream.debug") && (
-              <Chip color="danger" size="sm" variant="soft">
-                DEBUG
-              </Chip>
-            )}
-            {fullClassName.includes(
-              "io.github.hylexus.xtream.codec.ext.jt808.builtin.messages",
-            ) && (
-              <Chip color="default" size="sm" variant="soft">
-                内置
-              </Chip>
-            )}
-          </div>
-          <Chip color="accent" size="sm" variant="soft">
-            {properties.length} 个属性
-          </Chip>
-        </Button>
-        {expanded && (
-          <div className="border-t border-border bg-background-tertiary/60 p-2 pl-4">
-            <div className="mb-2 truncate pl-2 font-mono text-xs text-muted">
-              {String(item.constructor)}
-            </div>
-            <div className="flex flex-col gap-1">
-              {properties.map((prop, idx) => (
-                <PropertyRow key={prop.name ?? idx} property={prop} />
-              ))}
-            </div>
-          </div>
-        )}
-      </Card.Content>
-    </Card>
+    <div className="rounded-lg bg-background-secondary p-2">
+      <div className="mb-2 space-y-1 px-2 font-mono text-xs wrap-anywhere">
+        <p className="text-foreground">{item.rawClass}</p>
+        <p className="text-muted">{item.constructor}</p>
+      </div>
+      <div className="flex flex-col gap-1">
+        {item.properties?.map((prop, idx) => (
+          <PropertyRow key={prop.name ?? idx} property={prop} />
+        ))}
+      </div>
+    </div>
   );
 };
 
@@ -378,9 +344,11 @@ const dataTypeOptions = [
 ];
 
 export const BeanMetadataPage = () => {
+  const [pageSize, setPageSize] = useState(10);
   const [filterClassName, setFilterClassName] = useState("");
   const [filterVersion, setFilterVersion] = useState("");
   const [filterDataType, setFilterDataType] = useState("");
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
 
   const extraParams = useMemo(() => {
     const params: Record<string, string> = {};
@@ -392,15 +360,21 @@ export const BeanMetadataPage = () => {
     return params;
   }, [filterClassName, filterVersion, filterDataType]);
 
-  const { setPage, page, pages, tableData, isLoading } = usePageList<Dic>(
-    "codec/bean-metadata",
-    10,
-    extraParams,
-  );
+  const {
+    setPage,
+    page,
+    pages,
+    tableData,
+    error,
+    isLoading,
+    isValidating,
+    mutate,
+  } = usePageList<BeanMetadata>("codec/bean-metadata", pageSize, extraParams);
 
   const onFilterChange = useCallback(
     (setter: (v: string) => void) => (value: string) => {
       setter(value);
+      setExpandedIds(new Set());
       setPage(1);
     },
     [setPage],
@@ -408,55 +382,170 @@ export const BeanMetadataPage = () => {
 
   const topContent = useMemo(() => {
     return (
-      <div className="flex flex-wrap gap-3 items-center mb-4 shrink-0">
+      <>
         <TextField
-          className="w-56"
+          className="w-56 max-w-full"
           value={filterClassName}
           onChange={onFilterChange(setFilterClassName)}
         >
           <Label className="sr-only">类名</Label>
-          <Input placeholder="输入类名" />
+          <Input
+            className="h-8 py-0 text-sm"
+            placeholder="输入类名"
+            variant="secondary"
+          />
         </TextField>
         <FilterOptionGroup
+          compact
           label="版本"
           options={versionOptions}
           value={filterVersion}
           onChange={onFilterChange(setFilterVersion)}
         />
         <FilterOptionGroup
+          compact
           label="类型"
           options={dataTypeOptions}
           value={filterDataType}
           onChange={onFilterChange(setFilterDataType)}
         />
-      </div>
+      </>
     );
   }, [filterClassName, filterVersion, filterDataType, onFilterChange]);
 
-  if (isLoading && tableData?.data?.length === 0) {
-    return (
-      <div className="flex items-center justify-center min-h-[200px]">
-        <Spinner />
-      </div>
-    );
-  }
+  const items =
+    tableData?.data.map((item, index) => ({
+      ...item,
+      id: `${index}:${item.rawClass}`,
+    })) ?? [];
+
+  const renderCell = (item: BeanTableItem, column: Key) => {
+    switch (column) {
+      case "rawClass": {
+        const expanded = expandedIds.has(item.id);
+        const packageEnd = item.rawClass.lastIndexOf(".");
+
+        return (
+          <Button
+            aria-expanded={expanded}
+            className="h-auto min-h-8 w-full min-w-0 justify-start gap-1.5 bg-transparent px-0 text-left text-foreground data-[hovered=true]:bg-transparent data-[hovered=true]:text-accent"
+            variant="ghost"
+            onPress={() => {
+              setExpandedIds((current) => {
+                const next = new Set(current);
+
+                if (next.has(item.id)) next.delete(item.id);
+                else next.add(item.id);
+
+                return next;
+              });
+            }}
+          >
+            <ChevronRight
+              aria-hidden="true"
+              className={`size-4 shrink-0 text-accent transition-transform ${expanded ? "rotate-90" : ""}`}
+            />
+            <span
+              className="flex min-w-0 flex-col font-mono"
+              title={item.rawClass}
+            >
+              <span className="truncate text-xs font-semibold">
+                {getSimpleClassName(item.rawClass)}
+              </span>
+              {packageEnd >= 0 ? (
+                <span className="truncate text-xs font-normal text-muted">
+                  {item.rawClass.slice(0, packageEnd)}
+                </span>
+              ) : null}
+            </span>
+          </Button>
+        );
+      }
+      case "type":
+        return (
+          <Chip
+            className="font-mono"
+            color={item.type === "RECORD" ? "accent" : "default"}
+            size="sm"
+            variant="soft"
+          >
+            {item.type === "RECORD" ? "record" : "class"}
+          </Chip>
+        );
+      case "source":
+        if (item.rawClass.includes("io.github.hylexus.xtream.debug")) {
+          return (
+            <Chip color="danger" size="sm" variant="soft">
+              DEBUG
+            </Chip>
+          );
+        }
+        if (
+          item.rawClass.includes(
+            "io.github.hylexus.xtream.codec.ext.jt808.builtin.messages",
+          )
+        ) {
+          return (
+            <Chip color="success" size="sm" variant="soft">
+              内置
+            </Chip>
+          );
+        }
+
+        return <span className="text-muted">—</span>;
+      case "properties":
+        return (
+          <Chip
+            className="tabular-nums"
+            color="accent"
+            size="sm"
+            variant="soft"
+          >
+            {item.properties?.length ?? 0}
+          </Chip>
+        );
+    }
+  };
 
   return (
-    <PageSection className="box-border h-full">
-      {topContent}
-      <div className="flex flex-1 flex-col gap-2 overflow-y-auto">
-        {tableData?.data?.map((item, idx) => (
-          <BeanCard key={`${item.rawClass}-${idx}`} item={item} />
-        ))}
-        {(!tableData?.data || tableData.data.length === 0) && (
-          <p className="py-8 text-center text-muted">暂无数据</p>
-        )}
-      </div>
-      <ListPageFooter
+    <PageSection>
+      <DataTable
+        stickyHeader
+        ariaLabel="类元数据列表"
+        columns={columns}
+        emptyMessage={
+          Object.keys(extraParams).length > 0 ? "没有匹配结果" : "暂无数据"
+        }
+        filters={topContent}
+        fixedLayoutMinWidth="38rem"
+        items={items}
+        loadFailure={
+          error
+            ? {
+                receivedAt: tableData?.receivedAt,
+                retrying: isValidating,
+                onRetry: () => void mutate(),
+              }
+            : undefined
+        }
+        loading={isLoading}
         page={page}
+        pageSize={pageSize}
         pages={pages}
-        total={tableData?.total ?? 0}
-        onPageChange={setPage}
+        renderCell={renderCell}
+        renderRowDetails={(item) =>
+          expandedIds.has(item.id) ? <BeanDetail item={item} /> : null
+        }
+        tableRootProps={{
+          variant: "primary",
+          className: "[&_[data-slot=table-cell]]:py-1.5",
+        }}
+        total={tableData?.total}
+        onPageChange={(nextPage) => {
+          setExpandedIds(new Set());
+          setPage(nextPage);
+        }}
+        onPageSizeChange={setPageSize}
       />
     </PageSection>
   );

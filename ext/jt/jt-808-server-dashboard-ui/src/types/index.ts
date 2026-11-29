@@ -19,19 +19,15 @@ export interface Session {
 export type SessionType = "instruction" | "attachment";
 
 export interface Event {
-  requestId: string;
-  traceId: string;
-  version: string;
-  isSubPackage: string;
-  messageId: string;
-  messageDesc: string;
-  hexString: string;
-  rawHexString: string;
-  escapedHexString: string;
-  type: EventType;
-  eventTime: string;
-  remoteAddress: string;
-  reason: string;
+  type: number;
+  messageId?: number;
+  messageDesc?: string;
+  hexString?: string;
+  mergedHexString?: string;
+  command?: string;
+  eventTime?: string;
+  remoteAddress?: string;
+  reason?: string;
 }
 
 export enum EventType {
@@ -55,18 +51,6 @@ export enum EventType {
 
 export interface Metrics {
   [key: string]: any;
-}
-
-export interface Thread {
-  time: string;
-  name?: string;
-  remark?: string;
-  metadata?: {
-    [key: string]: any;
-  };
-  value: {
-    [key: string]: number;
-  };
 }
 
 export interface JavaRuntime {
@@ -107,31 +91,40 @@ export interface Dependencies {
   spring: DependencyInfo;
   springBoot: DependencyInfo;
   xtreamCodec: DependencyInfo;
+  netty?: {
+    nettyBuffer?: DependencyInfo;
+  };
 }
 
 export interface TcpServerProperties {
   enabled: boolean;
-  // 省略其他属性
+  port?: number;
 }
 
 export interface UdpServerProperties {
   enabled: boolean;
-  // 省略其他属性
+  port?: number;
 }
 
 export interface ServerInfo {
+  dashboardFeatures?: {
+    metricsHeatmapEnabled?: boolean;
+  };
   dependencies: Dependencies;
   // 服务启动时间
   serverStartupTime: string;
   // 服务配置(application.yaml#jt808-server.*)
   jt808ServerConfig: {
     instructionServer?: {
-      tcpServer: TcpServerProperties;
-      udpServer: UdpServerProperties;
+      tcpServer?: TcpServerProperties;
+      udpServer?: UdpServerProperties;
     };
     attachmentServer?: {
-      tcpServer: TcpServerProperties;
-      udpServer: UdpServerProperties;
+      tcpServer?: TcpServerProperties;
+      udpServer?: UdpServerProperties;
+    };
+    eventPublisher?: {
+      publisherType?: string;
     };
   };
   java: JavaInfo;

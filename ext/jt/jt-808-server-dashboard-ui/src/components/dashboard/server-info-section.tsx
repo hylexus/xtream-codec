@@ -1,53 +1,174 @@
-import clsx from "clsx";
+import { Chip } from "@heroui/react";
+import { ArrowUpRight } from "lucide-react";
+import { ReactNode } from "react";
+import { Link } from "react-router-dom";
 
 import { CountTime } from "@/components/dashboard/dashboard-widgets.tsx";
+import { DashboardCard } from "@/components/ui/dashboard-card.tsx";
 import {
-  DashboardCard,
-  DashboardCardBody,
-  DashboardCardHeader,
-} from "@/components/ui/dashboard-card.tsx";
-import {
-  dashboardLabel,
   dashboardMeta,
-  dashboardValueSm,
+  dashboardSectionTitle,
+  dashboardValue,
 } from "@/components/ui/dashboard-typography.tsx";
 import { ServerInfo } from "@/types";
 
-/** 单行摘要，减少首页纵向占用 */
-export function ServerInfoSection({ config }: { config: ServerInfo }) {
+function EnvironmentGroup({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
   return (
-    <DashboardCard className="h-auto">
-      <DashboardCardHeader className="py-2" title="运行环境" />
-      <DashboardCardBody className="px-4 py-3">
-        <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
-          <div className="min-w-0">
-            <p className={dashboardLabel}>Codec</p>
-            <p className={clsx(dashboardValueSm, "mt-1 truncate")}>
-              {config.dependencies?.xtreamCodec?.version ?? "—"}
-            </p>
-          </div>
-          <div className="min-w-0">
-            <p className={dashboardLabel}>Java</p>
-            <p className={clsx(dashboardValueSm, "mt-1 truncate")}>
-              {config.java.version}
-            </p>
-          </div>
-          <div className="min-w-0">
-            <p className={dashboardLabel}>系统</p>
-            <p className={clsx(dashboardValueSm, "mt-1 truncate text-base")}>
-              {config.os.name}
-            </p>
-            <p className={dashboardMeta}>{config.os.arch}</p>
-          </div>
-          <div className="min-w-0">
-            <p className={dashboardLabel}>运行</p>
-            <p className={clsx(dashboardValueSm, "mt-1 tabular-nums")}>
-              <CountTime start={new Date(config.serverStartupTime)} />
-            </p>
-            <p className={dashboardMeta}>自 {config.serverStartupTime}</p>
-          </div>
+    <section className="min-w-0 py-3 first:pt-0 last:pb-0 @min-[45rem]:px-5 @min-[45rem]:py-0 @min-[45rem]:first:pl-0 @min-[45rem]:last:pr-0">
+      <h3 className="mb-2 text-sm font-medium text-muted">{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+export function ServerInfoSection({ config }: { config: ServerInfo }) {
+  const { dependencies, java, os } = config;
+  const publisherType = config.jt808ServerConfig?.eventPublisher?.publisherType;
+  const startupTime = config.serverStartupTime ?? "";
+  // 接口的墙钟时间使用 GMT+8，带时区的 ISO 时间按原值解析。
+  const startedAt = Date.parse(
+    startupTime.includes(" ")
+      ? `${startupTime.replace(" ", "T")}+08:00`
+      : startupTime,
+  );
+  const hasStartupTime = Number.isFinite(startedAt);
+  const osDetails = [os?.arch, os?.version].filter(Boolean).join(" ");
+  const components = [
+    {
+      label: "Xtream Codec",
+      version: dependencies?.xtreamCodec?.version,
+      color: "accent",
+    },
+    {
+      label: "Spring Boot",
+      version: dependencies?.springBoot?.version,
+      color: "success",
+    },
+    {
+      label: "Spring",
+      version: dependencies?.spring?.version,
+      color: "success",
+    },
+    {
+      label: "Netty",
+      version: dependencies?.netty?.nettyBuffer?.version,
+      color: "default",
+    },
+  ] as const;
+
+  return (
+    <section aria-labelledby="dashboard-runtime" className="@container min-w-0">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1">
+        <h2 className={dashboardSectionTitle} id="dashboard-runtime">
+          运行环境
+        </h2>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          {publisherType ? (
+            <Chip color="default" size="sm" variant="soft">
+              事件发布 <span className="ml-1 font-mono">{publisherType}</span>
+            </Chip>
+          ) : null}
+          <Link
+            className="inline-flex items-center gap-0.5 rounded-sm text-xs font-medium whitespace-nowrap text-muted hover:text-accent focus-visible:outline-2 focus-visible:outline-focus"
+            to="/configuration"
+          >
+            查看配置
+            <ArrowUpRight aria-hidden="true" className="size-3" />
+          </Link>
         </div>
-      </DashboardCardBody>
-    </DashboardCard>
+      </div>
+      <DashboardCard className="h-auto px-4 sm:px-5">
+        <div className="grid divide-y divide-separator @min-[45rem]:grid-cols-[1.12fr_0.88fr_1.2fr] @min-[45rem]:divide-x @min-[45rem]:divide-y-0">
+          <EnvironmentGroup title="主机与运行">
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+              <p className={dashboardValue}>
+                {hasStartupTime ? (
+                  <span className="text-success">
+                    <CountTime start={startedAt} />
+                  </span>
+                ) : (
+                  "—"
+                )}
+              </p>
+              {os?.name ? (
+                <Chip
+                  className="max-w-full wrap-anywhere [--chip-bg:color-mix(in_oklab,var(--overview-thread-daemon)_16%,transparent)] [--chip-fg:var(--overview-thread-daemon)]"
+                  variant="soft"
+                >
+                  {os.name}
+                </Chip>
+              ) : null}
+            </div>
+            {hasStartupTime || osDetails ? (
+              <div
+                className={`${dashboardMeta} mt-0.5 flex flex-wrap items-baseline gap-x-3 gap-y-0.5`}
+              >
+                {hasStartupTime ? (
+                  <p className="min-w-0 wrap-anywhere">
+                    启动于{" "}
+                    <time dateTime={new Date(startedAt).toISOString()}>
+                      {startupTime}
+                    </time>
+                  </p>
+                ) : null}
+                {osDetails ? (
+                  <p className="min-w-0 wrap-anywhere font-mono">{osDetails}</p>
+                ) : null}
+              </div>
+            ) : null}
+          </EnvironmentGroup>
+          <EnvironmentGroup title="Java">
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+              <p className={`${dashboardValue} wrap-anywhere`}>
+                {java?.version ?? "—"}
+              </p>
+              {java?.vendor?.name ? (
+                <Chip
+                  className="max-w-full wrap-anywhere [--chip-bg:color-mix(in_oklab,var(--overview-thread-live)_16%,transparent)] [--chip-fg:var(--overview-thread-live)]"
+                  variant="soft"
+                >
+                  {java.vendor.name}
+                </Chip>
+              ) : null}
+            </div>
+            {java?.vendor?.version ? (
+              <p className="mt-0.5 wrap-anywhere font-mono text-xs text-muted">
+                {java.vendor.version}
+              </p>
+            ) : null}
+          </EnvironmentGroup>
+          <EnvironmentGroup title="组件版本">
+            <dl className="grid gap-x-3 gap-y-2 sm:grid-cols-2">
+              {components.map(({ label, version, color }) => (
+                <div
+                  key={label}
+                  className="flex min-w-0 flex-wrap content-start items-center justify-between gap-x-2 gap-y-0.5 sm:justify-start"
+                >
+                  <dt className="flex min-w-0 max-w-full">
+                    <Chip
+                      className="max-w-full px-2 wrap-anywhere"
+                      color={color}
+                      size="sm"
+                      variant="soft"
+                    >
+                      {label}
+                    </Chip>
+                  </dt>
+                  <dd className="min-w-0 wrap-anywhere font-mono text-sm font-medium">
+                    {version ?? "—"}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </EnvironmentGroup>
+        </div>
+      </DashboardCard>
+    </section>
   );
 }

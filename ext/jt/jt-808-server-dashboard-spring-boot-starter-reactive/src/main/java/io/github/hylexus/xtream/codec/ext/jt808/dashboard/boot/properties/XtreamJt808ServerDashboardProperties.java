@@ -44,6 +44,13 @@ public class XtreamJt808ServerDashboardProperties {
     @NestedConfigurationProperty
     private CodecConfig codecDebugOptions = new CodecConfig();
 
+    @NestedConfigurationProperty
+    private final MetricsHeatmap metricsHeatmap = new MetricsHeatmap();
+
+    public MetricsHeatmap getMetricsHeatmap() {
+        return this.metricsHeatmap;
+    }
+
     public String getFormatedBasePath() {
         return DashboardWebUtils.formatBasePath(this.getBasePath());
     }
@@ -97,6 +104,18 @@ public class XtreamJt808ServerDashboardProperties {
                 .add("forwardNotFoundToIndex=" + forwardNotFoundToIndex)
                 .add("codecDebugOptions=" + codecDebugOptions)
                 .toString();
+    }
+
+    public static class MetricsHeatmap {
+        private boolean enabled;
+
+        public boolean isEnabled() {
+            return this.enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
     }
 
     public static class CodecConfig {

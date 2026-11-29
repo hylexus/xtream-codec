@@ -3,11 +3,18 @@ import react from "@vitejs/plugin-react";
 import tsconfigPaths from "vite-tsconfig-paths";
 import { visualizer } from "rollup-plugin-visualizer";
 import tailwindcss from "@tailwindcss/vite";
+
 import { frontendNotices } from "../../../build-script/license/frontend-notices.mjs";
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tsconfigPaths(), visualizer(), tailwindcss(), frontendNotices()],
+  plugins: [
+    react(),
+    tsconfigPaths(),
+    visualizer(),
+    tailwindcss(),
+    frontendNotices(),
+  ],
   base: process.env.VITE_BASE_PATH || "/dashboard-ui/",
   server: {
     proxy: {
@@ -23,12 +30,13 @@ export default defineConfig({
     chunkSizeWarningLimit: 600,
     rollupOptions: {
       output: {
-        manualChunks: (id) => {
-          if (id.includes("@heroui/react")) {
-            return "heroui";
-          }
-          if (id.includes("@visx/")) {
-            return "visx";
+        manualChunks(id) {
+          if (
+            /\/node_modules\/(react|react-dom|react-router|react-router-dom)\//.test(
+              id,
+            )
+          ) {
+            return "react-vendor";
           }
         },
       },

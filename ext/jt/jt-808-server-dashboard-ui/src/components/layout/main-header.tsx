@@ -1,21 +1,27 @@
 import { Button } from "@heroui/react";
 import confetti from "canvas-confetti";
-import { Bell, Menu, PanelLeft, Search } from "lucide-react";
+import { Menu, PanelLeft } from "lucide-react";
+import { ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 
 import { ExternalLink } from "@/components/external-link.tsx";
 import { DashboardGreeting } from "@/components/dashboard/dashboard-widgets.tsx";
+import { QuickNavigation } from "@/components/layout/quick-navigation.tsx";
 import { GiteeIcon, GithubIcon, LuHeatIcon } from "@/components/icons";
 import { ThemeSwitch } from "@/components/theme-switch";
 import { metaForPath } from "@/config/routes.ts";
 import { siteConfig } from "@/config/site";
 
 type MainHeaderProps = {
+  monitorAction: ReactNode;
+  onCloseMobileNav: () => void;
   onOpenMobileNav: () => void;
   onToggleSidebar: () => void;
 };
 
 export function MainHeader({
+  monitorAction,
+  onCloseMobileNav,
   onOpenMobileNav,
   onToggleSidebar,
 }: MainHeaderProps) {
@@ -32,8 +38,8 @@ export function MainHeader({
   };
 
   return (
-    <div className="flex flex-wrap items-start justify-between gap-4 pb-6 md:items-center">
-      <div className="flex min-w-0 flex-1 items-center gap-3">
+    <div className="flex items-center justify-between gap-2 sm:gap-4">
+      <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
         <Button
           isIconOnly
           aria-label="打开菜单"
@@ -58,39 +64,23 @@ export function MainHeader({
           {meta.showGreeting ? (
             <DashboardGreeting />
           ) : (
-            <>
-              <h1 className="truncate text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+            <div className="@min-[36rem]:flex @min-[36rem]:flex-wrap @min-[36rem]:items-baseline @min-[36rem]:gap-x-3 @min-[36rem]:gap-y-0.5">
+              <h1 className="line-clamp-2 min-w-0 text-sm/5 font-semibold tracking-tight text-foreground @min-[36rem]:line-clamp-1 @min-[36rem]:text-xl/7">
                 {meta.title}
               </h1>
               {meta.description ? (
-                <p className="mt-1 line-clamp-2 text-sm text-muted">
+                <p className="mt-0.5 line-clamp-1 min-w-0 text-xs/4 text-muted @min-[36rem]:mt-0 @min-[36rem]:line-clamp-2">
                   {meta.description}
                 </p>
               ) : null}
-            </>
+            </div>
           )}
         </div>
       </div>
 
       <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-        <Button
-          isIconOnly
-          aria-label="搜索"
-          className="hidden sm:flex"
-          size="sm"
-          variant="ghost"
-        >
-          <Search className="size-[1.125rem] text-muted" strokeWidth={1.75} />
-        </Button>
-        <Button
-          isIconOnly
-          aria-label="通知"
-          className="hidden sm:flex"
-          size="sm"
-          variant="ghost"
-        >
-          <Bell className="size-[1.125rem] text-muted" strokeWidth={1.75} />
-        </Button>
+        <QuickNavigation onNavigate={onCloseMobileNav} />
+        {monitorAction}
         <ExternalLink
           unstyled
           className="inline-flex size-9 items-center justify-center rounded-lg text-muted transition-colors hover:bg-default/60 hover:text-foreground"

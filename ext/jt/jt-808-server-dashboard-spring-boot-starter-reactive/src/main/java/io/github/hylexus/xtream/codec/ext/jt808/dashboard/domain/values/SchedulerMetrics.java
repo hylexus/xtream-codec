@@ -40,7 +40,7 @@ public record SchedulerMetrics(
                 config.name(), config.remark(), config.metadata(),
                 new Value(
                         new Active(activeMeter.activeTasks(), activeMeter.duration(TimeUnit.SECONDS)),
-                        new Completed(completedMeter.count(), completedMeter.totalTime(TimeUnit.SECONDS), (int) completedMeter.max(TimeUnit.SECONDS)),
+                        new Completed(completedMeter.count(), completedMeter.totalTime(TimeUnit.SECONDS), completedMeter.max(TimeUnit.SECONDS)),
                         new Pending(pendingMeter.activeTasks(), pendingMeter.duration(TimeUnit.SECONDS)),
                         submitted
                 )
@@ -53,7 +53,7 @@ public record SchedulerMetrics(
     public record Active(int tasks, double duration) {
     }
 
-    public record Completed(long count, double total, int max) {
+    public record Completed(long count, double total, double max) {
     }
 
     public record Pending(int active, double duration) {

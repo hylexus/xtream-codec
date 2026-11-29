@@ -9,7 +9,7 @@ export const RawResultPanel = ({
   trace,
   result,
 }: {
-  trace: CodecTraceView;
+  trace?: CodecTraceView;
   result?: unknown;
 }) => {
   return (
@@ -17,9 +17,11 @@ export const RawResultPanel = ({
       <details>
         <summary className="cursor-pointer list-none border-b border-border/60 px-4 py-3 text-sm font-semibold marker:text-muted">
           原始返回
-          <Chip className="ml-2" color="default" size="sm" variant="tertiary">
-            trace 明细已折叠
-          </Chip>
+          {trace ? (
+            <Chip className="ml-2" color="default" size="sm" variant="tertiary">
+              trace 明细已折叠
+            </Chip>
+          ) : null}
         </summary>
         <div className="max-h-90 overflow-auto p-4">
           <div className="min-w-max rounded-xl bg-background-tertiary p-3">

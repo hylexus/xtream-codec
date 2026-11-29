@@ -40,6 +40,7 @@ import io.github.hylexus.xtream.codec.ext.jt808.dashboard.service.Jt808Dashboard
 import io.github.hylexus.xtream.codec.ext.jt808.dashboard.service.impl.DefaultJt808DashboardMappingService;
 import io.github.hylexus.xtream.codec.ext.jt808.dashboard.service.impl.DefaultJt808DashboardMetricsService;
 import io.github.hylexus.xtream.codec.ext.jt808.dashboard.service.impl.Jt808DashboardCodecServiceImpl;
+import io.github.hylexus.xtream.codec.ext.jt808.dashboard.service.impl.Jt808DashboardHeatmapSampler;
 import io.github.hylexus.xtream.codec.ext.jt808.extensions.Jt808CommandSender;
 import io.github.hylexus.xtream.codec.ext.jt808.spec.Jt808AttachmentSessionManager;
 import io.github.hylexus.xtream.codec.ext.jt808.spec.Jt808MessageDescriptionRegistry;
@@ -51,9 +52,11 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 
+import java.time.Clock;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.LongAdder;
@@ -62,9 +65,27 @@ import java.util.concurrent.atomic.LongAdder;
  * @author hylexus
  */
 @Import({
-        BuiltinJt808DashboardConfigurationWithMicroMeter.class
+        BuiltinJt808DashboardConfigurationWithMicroMeter.class,
+        BuiltinJt808DashboardConfiguration.HeatmapConfiguration.class
 })
 public class BuiltinJt808DashboardConfiguration {
+
+    @ConditionalOnProperty(prefix = "jt808-server.features.dashboard.metrics-heatmap", name = "enabled", havingValue = "true")
+    static class HeatmapConfiguration {
+        @Bean(initMethod = "start", destroyMethod = "close")
+        Jt808DashboardHeatmapSampler jt808DashboardHeatmapSampler(
+                Jt808ServerSimpleMetricsHolder metricsHolder,
+                ObjectProvider<Jt808SessionManager> instructionSessions,
+                ObjectProvider<Jt808AttachmentSessionManager> attachmentSessions) {
+            return new Jt808DashboardHeatmapSampler(metricsHolder, instructionSessions.getIfAvailable(),
+                    attachmentSessions.getIfAvailable(), Clock.systemUTC());
+        }
+
+        @Bean
+        BuiltinJt808DashboardHeatmapController builtinJt808DashboardHeatmapController(Jt808DashboardHeatmapSampler sampler) {
+            return new BuiltinJt808DashboardHeatmapController(sampler);
+        }
+    }
 
     @Bean
     Jt808ServerSimpleMetricsHolder metricsHolder() {
@@ -125,8 +146,12 @@ public class BuiltinJt808DashboardConfiguration {
     }
 
     @Bean
-    BuiltinJt808DashboardCommonController builtinJt808DashboardCommonController(XtreamJt808ServerProperties serverProperties, Jt808DashboardMappingService dashboardMappingService) {
-        return new BuiltinJt808DashboardCommonController(serverProperties, dashboardMappingService);
+    BuiltinJt808DashboardCommonController builtinJt808DashboardCommonController(
+            XtreamJt808ServerProperties serverProperties,
+            Jt808DashboardMappingService dashboardMappingService,
+            ObjectProvider<Jt808DashboardHeatmapSampler> heatmapSampler) {
+        return new BuiltinJt808DashboardCommonController(serverProperties, dashboardMappingService,
+                heatmapSampler.getIfAvailable() != null);
     }
 
     @Bean

@@ -34,6 +34,16 @@ type CodecMockDataItem = {
   hexString?: string;
 };
 
+type DebugRun = {
+  mode: DebugMode;
+  entityLabel: string;
+  result: unknown;
+  traces: CodecTraceView[];
+};
+
+const runTitle = (run: DebugRun) =>
+  `${run.mode === "decode" ? "解码" : "编码"} · ${run.entityLabel}`;
+
 const getSampleValue = (mode: DebugDraftMode, targetClass: string) => {
   const sample = (codecMockData as Record<string, CodecMockDataItem>)[
     targetClass
@@ -61,8 +71,8 @@ export const DebugPage = () => {
   const [bodyJson, setBodyJson] = useState("{}");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [result, setResult] = useState<unknown>();
-  const [traces, setTraces] = useState<CodecTraceView[]>([]);
+  const [successfulRun, setSuccessfulRun] = useState<DebugRun>();
+  const [failedRun, setFailedRun] = useState<DebugRun>();
   const draftsRef = useRef<DebugDrafts>(readDebugDrafts());
 
   const getDraftValue = (mode: DebugDraftMode, targetClass: string) => {
@@ -111,9 +121,6 @@ export const DebugPage = () => {
   const selectedEntityLabel = selectedEntity
     ? getEntityOptionLabel(selectedEntity)
     : "";
-  const traceTitle = [selectedEntityLabel, selectedEntity?.desc]
-    .filter(Boolean)
-    .join(" · ");
   const isEntitySearching = entityQuery !== selectedEntityLabel;
 
   const visibleEntityOptions = useMemo(() => {
@@ -228,8 +235,7 @@ export const DebugPage = () => {
     });
     const detail = response.single?.details ?? response.multiple?.details;
 
-    setTraces(detail ? [detail] : []);
-    setResult(response);
+    return { result: response, traces: detail ? [detail] : [] };
   };
 
   const runEncode = async () => {
@@ -267,21 +273,45 @@ export const DebugPage = () => {
       },
     });
 
-    setTraces(response.map((item) => item.details).filter(Boolean));
-    setResult(response);
+    return {
+      result: response,
+      traces: response.map((item) => item.details).filter(Boolean),
+    };
   };
 
   const run = async () => {
     setLoading(true);
     setError("");
+    setFailedRun(undefined);
     try {
       if (!selectedClass) {
         throw new Error("请选择实体类型");
       }
-      if (mode === "decode") {
-        await runDecode();
+      const entityLabel = [
+        selectedEntityLabel || selectedClass,
+        selectedEntity?.desc,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      const response =
+        mode === "decode" ? await runDecode() : await runEncode();
+      const completedRun = { mode, entityLabel, ...response };
+
+      if (
+        response.traces.some(
+          (trace) =>
+            trace.root?.status === "ERROR" ||
+            trace.diagnostics.some(
+              (diagnostic) => diagnostic.level === "ERROR",
+            ),
+        )
+      ) {
+        setFailedRun(completedRun);
+        setError(
+          `${mode === "decode" ? "解码" : "编码"}失败，详情见本次 Trace。`,
+        );
       } else {
-        await runEncode();
+        setSuccessfulRun(completedRun);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -317,8 +347,8 @@ export const DebugPage = () => {
           onHexStringChange={updateHexString}
           onMaxPackageSizeChange={setMaxPackageSize}
           onModeChange={updateMode}
-          onReversedBit15InHeaderChange={setReversedBit15InHeader}
           onResetSample={resetSampleInput}
+          onReversedBit15InHeaderChange={setReversedBit15InHeader}
           onRun={run}
           onSelectEntity={selectEntity}
           onTerminalIdChange={setTerminalId}
@@ -326,16 +356,30 @@ export const DebugPage = () => {
         />
 
         {error ? (
-          <div className="rounded-md border border-danger/40 bg-danger/10 p-3 text-sm text-danger">
+          <div
+            className="rounded-md border border-danger/40 bg-danger/10 p-3 text-sm text-danger"
+            role="alert"
+          >
             {error}
           </div>
         ) : null}
 
-        <TraceResultsPanel
-          result={result}
-          traces={traces}
-          traceTitle={traceTitle}
-        />
+        {failedRun ? (
+          <TraceResultsPanel
+            key="failed"
+            result={failedRun.result}
+            traceTitle={`本次失败 · ${runTitle(failedRun)}`}
+            traces={failedRun.traces}
+          />
+        ) : null}
+        {successfulRun || !failedRun ? (
+          <TraceResultsPanel
+            key="successful"
+            result={successfulRun?.result}
+            traceTitle={successfulRun ? runTitle(successfulRun) : undefined}
+            traces={successfulRun?.traces ?? []}
+          />
+        ) : null}
       </div>
     </PageSection>
   );

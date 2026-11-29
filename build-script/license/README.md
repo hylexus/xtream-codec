@@ -196,7 +196,7 @@ The links below identify fixed commits or tags; file locations are relative to e
 - matrixy：MP3、FLV、ADPCM 的比较依据为固定提交 `7cf571bbd89d988ff1081e790775a538aa5abc0c` 及其根 LICENSE。对应文件保留原版权 `Copyright [2019] [matrixy]`，包括原文中的方括号；所查完整树未发现独立 NOTICE。ADPCM 同时适用其 Symphonia 来源部分的 MPL 义务。
 - ldming：`3604422593af7d8a343333f52fc93d2092f18261` 明确为 SmallChi 镜像，MIT 与已保存的 SmallChi JT1078 原文字节一致。已匹配的 `DefaultFlvEncoder` 实现保留该 MIT。`H264ToFlvSubscriber` 和 `H264ToFlvJt1078ChannelCollector` 的注释包含相关项目的技术参考链接；现有比较记录未建立这两个类与所链接项目之间具体的源码改编对应关系。
 - sky：`37ebeb29bfff29a13848a6e4d753a6ae85f10e3a`（2024）的 LICENSE、README 和 MessageDecoderHandler 已核对，解码字段及条件处理可对应；该快照 README 无非商用条件，保留其 Mulan 双语全文。`75012fb72ac5774017781e59382b2d1cae451ac2`（2026）的 README 增加“商业使用联系作者”，所比较的解码器未变。解码器许可依据为 2024 固定快照，适用范围限于已匹配部分；固定文件位置见上表，后续 README 比较不改变上述依据。AAC 的处理思路参考见下文。
-- Micrometer：Dashboard 中标注复制来源的方法对应 1.13.0 的 `JvmThreadMetrics#getThreadStateCount`，保留 `Copyright 2017 VMware, Inc.`、项目修改版权及完整上游 NOTICE。Jon Schneider、Johnny Lim 记录为上游比较类作者。
+- Micrometer：Dashboard 的线程状态计数基于 1.13.0 的 `JvmThreadMetrics#getThreadStateCount` 改写，保留 `Copyright 2017 VMware, Inc.`、项目修改版权及完整上游 NOTICE。Jon Schneider、Johnny Lim 记录为上游比较类作者。
 - jump3r：使用未修改的 Maven 依赖，依据上游 POM 的 LGPL-2.1-or-later 声明及发行材料维护。分发说明和保留的 LAME 上游原文见 [`NOTICE.txt`](../../licenses/jump3r/NOTICE.txt)，完整源码保留原始声明；日常升级无需逐文件复核源码或许可头。
 
 `BitStreamReader` 等文件保留网页、视频和标准的技术参考链接。技术事实与具体代码或文字分别核对；未建立源码对应关系的链接仅记录为技术参考。

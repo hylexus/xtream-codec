@@ -8,11 +8,11 @@ import {
   Select,
   TextField,
 } from "@heroui/react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 const pageSizeOptions = [10, 20, 50, 100];
 
-type SessionPaginationControlsProps = {
+type PagePaginationControlsProps = {
   page: number;
   pages: number;
   pageSize: number;
@@ -20,14 +20,19 @@ type SessionPaginationControlsProps = {
   onPageSizeChange: (pageSize: number) => void;
 };
 
-export function SessionPaginationControls({
+export function PagePaginationControls({
   page,
   pages,
   pageSize,
   onPageChange,
   onPageSizeChange,
-}: SessionPaginationControlsProps) {
+}: PagePaginationControlsProps) {
   const [invalidPage, setInvalidPage] = useState(false);
+  const canJump = pages > 1;
+
+  useEffect(() => {
+    if (!canJump) setInvalidPage(false);
+  }, [canJump]);
 
   return (
     <div className="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
@@ -58,7 +63,7 @@ export function SessionPaginationControls({
           </ListBox>
         </Select.Popover>
       </Select>
-      {pages > 1 ? (
+      {canJump ? (
         <Form
           className="flex items-start gap-1.5"
           validationBehavior="aria"

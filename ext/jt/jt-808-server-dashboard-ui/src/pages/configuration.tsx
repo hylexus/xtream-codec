@@ -13,9 +13,11 @@ export const ConfigurationPage = () => {
 
   return (
     <PageSection>
-      <DashboardCard>
-        <DashboardCardBody className="p-6">
-          <JsonPreview json={config.jt808ServerConfig} />
+      <DashboardCard className="h-auto! min-w-0 p-3 sm:p-4">
+        <DashboardCardBody flush className="min-w-0">
+          <div className="overflow-x-auto rounded-lg bg-background p-2">
+            <JsonPreview json={config.jt808ServerConfig} />
+          </div>
         </DashboardCardBody>
       </DashboardCard>
     </PageSection>

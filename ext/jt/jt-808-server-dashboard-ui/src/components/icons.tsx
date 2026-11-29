@@ -1,33 +1,34 @@
 import type { LucideProps } from "lucide-react";
 
 import {
+  Binary,
   Bot,
   Box,
   Boxes,
   Bug,
+  Cable,
   ChartColumnIncreasing,
   ChevronDown,
   ChevronRight,
   CircleCheck,
   Copy,
-  Database,
   Eye,
-  FilePlus,
+  FileStack,
   Gauge,
   Hash,
   Heart,
-  MessageSquare,
   Monitor,
   Moon,
+  Paperclip,
   Quote,
+  Radio,
   RotateCcw,
   Server,
   Settings,
-  Shuffle,
   Sun,
-  Tags,
   Terminal,
   Trash2,
+  Workflow,
 } from "lucide-react";
 import * as React from "react";
 import clsx from "clsx";
@@ -82,8 +83,8 @@ export const LuGaugeIcon = (props: LucideProps) => (
 export const LuBugIcon = (props: LucideProps) => (
   <LucideIcon as={Bug} {...props} />
 );
-export const LuCommentsIcon = (props: LucideProps) => (
-  <LucideIcon as={MessageSquare} {...props} />
+export const LuCableIcon = (props: LucideProps) => (
+  <LucideIcon as={Cable} {...props} />
 );
 export const LuTerminalIcon = (props: LucideProps) => (
   <LucideIcon as={Terminal} {...props} />
@@ -91,8 +92,8 @@ export const LuTerminalIcon = (props: LucideProps) => (
 export const LuHeatIcon = (props: LucideProps) => (
   <LucideIcon as={Heart} {...props} />
 );
-export const LuTagsIcon = (props: LucideProps) => (
-  <LucideIcon as={Tags} {...props} />
+export const LuRadioIcon = (props: LucideProps) => (
+  <LucideIcon as={Radio} {...props} />
 );
 export const LuEyeIcon = (props: LucideProps) => (
   <LucideIcon as={Eye} {...props} />
@@ -103,14 +104,17 @@ export const LuTrashIcon = (props: LucideProps) => (
 export const LuChevronDownIcon = (props: LucideProps) => (
   <LucideIcon as={ChevronDown} {...props} />
 );
-export const LuFileCirclePlusIcon = (props: LucideProps) => (
-  <LucideIcon as={FilePlus} {...props} />
+export const LuPaperclipIcon = (props: LucideProps) => (
+  <LucideIcon as={Paperclip} {...props} />
 );
 export const LuGearIcon = (props: LucideProps) => (
   <LucideIcon as={Settings} {...props} />
 );
-export const LuShuffleIcon = (props: LucideProps) => (
-  <LucideIcon as={Shuffle} {...props} />
+export const LuWorkflowIcon = (props: LucideProps) => (
+  <LucideIcon as={Workflow} {...props} />
+);
+export const LuFileStackIcon = (props: LucideProps) => (
+  <LucideIcon as={FileStack} {...props} />
 );
 export const LuCloneIcon = (props: LucideProps) => (
   <LucideIcon as={Copy} {...props} />
@@ -145,8 +149,8 @@ export const LuCircleCheckIcon = (props: LucideProps) => (
 export const LuChevronRightIcon = (props: LucideProps) => (
   <LucideIcon as={ChevronRight} {...props} />
 );
-export const LuDataBaseIcon = (props: LucideProps) => (
-  <LucideIcon as={Database} {...props} />
+export const LuBinaryIcon = (props: LucideProps) => (
+  <LucideIcon as={Binary} {...props} />
 );
 export const LuCubesIcon = (props: LucideProps) => (
   <LucideIcon as={Boxes} {...props} />

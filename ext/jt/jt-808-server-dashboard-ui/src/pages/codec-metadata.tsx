@@ -1,19 +1,29 @@
-import {
-  Button,
-  Card,
-  Chip,
-  Input,
-  Label,
-  Spinner,
-  TextField,
-} from "@heroui/react";
-import { FC, useCallback, useMemo, useState } from "react";
+import { Button, Chip, Input, Label, TextField } from "@heroui/react";
+import { ChevronRight } from "lucide-react";
+import { FC, Key, useCallback, useMemo, useState } from "react";
 
 import { FilterOptionGroup } from "@/components/filter-option-group.tsx";
-import { ListPageFooter } from "@/components/list-page-footer.tsx";
 import { PageSection } from "@/components/page-header.tsx";
-import { Dic } from "@/types";
+import { DataTable, DataTableColumn } from "@/components/ui/data-table.tsx";
 import { usePageList } from "@/hooks/use-page-list.ts";
+
+type CodecMetadata = {
+  key: string;
+  rawClassName: string;
+  signedness: "SIGNED" | "UNSIGNED" | "NONE";
+  endian: "BIG_ENDIAN" | "LITTLE_ENDIAN" | "NONE";
+  charset?: string;
+  isBuiltin: boolean;
+};
+
+const columns: DataTableColumn<CodecMetadata>[] = [
+  { key: "key", label: "Key", isRowHeader: true },
+  { key: "rawClassName", label: "实现类", width: "34%" },
+  { key: "isBuiltin", label: "来源", width: "6rem" },
+  { key: "signedness", label: "符号", width: "6.5rem" },
+  { key: "endian", label: "字节序", width: "6rem" },
+  { key: "charset", label: "字符集", width: "7rem" },
+];
 
 const signednessOptions = [
   { key: "", label: "全部" },
@@ -39,9 +49,9 @@ const getSimpleClassName = (fullName: string) => {
     : fullName;
 };
 
-const CodecDetail: FC<{ item: Dic }> = ({ item }) => {
+const CodecDetail: FC<{ item: CodecMetadata }> = ({ item }) => {
   return (
-    <div className="flex flex-col gap-2 overflow-x-auto rounded-md border border-border bg-background-tertiary/90 p-3 font-mono text-xs">
+    <div className="flex flex-col gap-2 rounded-md border border-border bg-background-tertiary/90 p-3 font-mono text-xs wrap-anywhere">
       <div className="flex flex-wrap gap-x-4 gap-y-1">
         <span>
           <span className="text-accent">key</span>
@@ -90,76 +100,17 @@ const CodecDetail: FC<{ item: Dic }> = ({ item }) => {
   );
 };
 
-const CodecCard: FC<{ item: Dic; idx: number }> = ({ item, idx }) => {
-  const [expanded, setExpanded] = useState(false);
-
-  return (
-    <Card key={`${item.key}-${idx}`} className="mb-2 flex-shrink-0">
-      <Card.Content className="p-0">
-        <Button
-          className="h-auto min-h-10 w-full justify-between bg-transparent px-3 py-2"
-          variant="secondary"
-          onPress={() => setExpanded(!expanded)}
-        >
-          <div className="flex items-center gap-2">
-            <span
-              className={`transition-transform ${expanded ? "rotate-90" : ""} text-xs`}
-            >
-              ▶
-            </span>
-            <span className="text-xs font-mono font-semibold">{item.key}</span>
-          </div>
-          <div className="flex flex-wrap gap-1">
-            <Chip color="accent" size="sm" variant="soft">
-              {getSimpleClassName(item.rawClassName)}
-            </Chip>
-            {item.isBuiltin && (
-              <Chip color="success" size="sm" variant="soft">
-                内置
-              </Chip>
-            )}
-            {item.signedness !== "NONE" && (
-              <Chip
-                color={item.signedness === "SIGNED" ? "default" : "accent"}
-                size="sm"
-                variant="soft"
-              >
-                {item.signedness === "SIGNED" ? "有符号" : "无符号"}
-              </Chip>
-            )}
-            {item.endian !== "NONE" && (
-              <Chip
-                color={item.endian === "BIG_ENDIAN" ? "accent" : "default"}
-                size="sm"
-                variant="soft"
-              >
-                {item.endian === "BIG_ENDIAN" ? "大端" : "小端"}
-              </Chip>
-            )}
-            {item.charset && item.charset !== "NONE" && (
-              <Chip color="default" size="sm" variant="soft">
-                {item.charset}
-              </Chip>
-            )}
-          </div>
-        </Button>
-        {expanded && (
-          <div className="border-t border-border bg-background-tertiary/60 p-2">
-            <CodecDetail item={item} />
-          </div>
-        )}
-      </Card.Content>
-    </Card>
-  );
-};
-
 export const CodecMetadataPage = () => {
+  const [pageSize, setPageSize] = useState(10);
   const [filterKey, setFilterKey] = useState("");
   const [filterClassName, setFilterClassName] = useState("");
   const [filterCharset, setFilterCharset] = useState("");
   const [filterSignedness, setFilterSignedness] = useState("");
   const [filterEndian, setFilterEndian] = useState("");
   const [filterBuiltin, setFilterBuiltin] = useState("");
+  const [expandedKeys, setExpandedKeys] = useState<Set<string>>(
+    () => new Set(),
+  );
 
   const extraParams = useMemo(() => {
     const params: Record<string, string> = {};
@@ -181,15 +132,21 @@ export const CodecMetadataPage = () => {
     filterBuiltin,
   ]);
 
-  const { setPage, page, pages, tableData, isLoading } = usePageList<Dic>(
-    "codec/codec-metadata",
-    10,
-    extraParams,
-  );
+  const {
+    setPage,
+    page,
+    pages,
+    tableData,
+    error,
+    isLoading,
+    isValidating,
+    mutate,
+  } = usePageList<CodecMetadata>("codec/codec-metadata", pageSize, extraParams);
 
   const onFilterChange = useCallback(
     (setter: (v: string) => void) => (value: string) => {
       setter(value);
+      setExpandedKeys(new Set());
       setPage(1);
     },
     [setPage],
@@ -197,50 +154,65 @@ export const CodecMetadataPage = () => {
 
   const topContent = useMemo(() => {
     return (
-      <div className="flex flex-wrap gap-3 items-center mb-4 shrink-0">
+      <>
         <TextField
-          className="w-40"
+          className="w-40 max-w-full"
           value={filterKey}
           onChange={onFilterChange(setFilterKey)}
         >
           <Label className="sr-only">key</Label>
-          <Input placeholder="输入 key" />
+          <Input
+            className="h-8 py-0 text-sm"
+            placeholder="输入 key"
+            variant="secondary"
+          />
         </TextField>
         <TextField
-          className="w-52"
+          className="w-52 max-w-full"
           value={filterClassName}
           onChange={onFilterChange(setFilterClassName)}
         >
           <Label className="sr-only">实现类</Label>
-          <Input placeholder="输入实现类" />
+          <Input
+            className="h-8 py-0 text-sm"
+            placeholder="输入实现类"
+            variant="secondary"
+          />
         </TextField>
         <TextField
-          className="w-32"
+          className="w-32 max-w-full"
           value={filterCharset}
           onChange={onFilterChange(setFilterCharset)}
         >
           <Label className="sr-only">字符集</Label>
-          <Input placeholder="输入字符集" />
+          <Input
+            className="h-8 py-0 text-sm"
+            placeholder="输入字符集"
+            variant="secondary"
+          />
         </TextField>
         <FilterOptionGroup
+          compact
           label="符号"
           options={signednessOptions}
           value={filterSignedness}
           onChange={onFilterChange(setFilterSignedness)}
         />
         <FilterOptionGroup
+          compact
           label="字节序"
           options={endianOptions}
           value={filterEndian}
           onChange={onFilterChange(setFilterEndian)}
         />
         <FilterOptionGroup
+          compact
           label="内置"
           options={builtinOptions}
           value={filterBuiltin}
           onChange={onFilterChange(setFilterBuiltin)}
         />
-      </div>
+      </>
     );
   }, [
     filterKey,
@@ -252,30 +224,134 @@ export const CodecMetadataPage = () => {
     onFilterChange,
   ]);
 
-  if (isLoading && tableData?.data?.length === 0) {
-    return (
-      <div className="flex items-center justify-center min-h-[200px]">
-        <Spinner />
-      </div>
-    );
-  }
+  const items =
+    tableData?.data.map((item) => ({ ...item, id: item.key })) ?? [];
+
+  const renderCell = (item: CodecMetadata, column: Key) => {
+    switch (column) {
+      case "key": {
+        const expanded = expandedKeys.has(item.key);
+
+        return (
+          <Button
+            aria-expanded={expanded}
+            className="h-auto min-h-8 w-full min-w-0 justify-start gap-1.5 bg-transparent px-0 text-left text-foreground data-[hovered=true]:bg-transparent data-[hovered=true]:text-accent"
+            variant="ghost"
+            onPress={() =>
+              setExpandedKeys((current) => {
+                const next = new Set(current);
+
+                if (next.has(item.key)) next.delete(item.key);
+                else next.add(item.key);
+
+                return next;
+              })
+            }
+          >
+            <ChevronRight
+              aria-hidden="true"
+              className={`size-4 shrink-0 text-accent transition-transform ${expanded ? "rotate-90" : ""}`}
+            />
+            <span
+              className="truncate font-mono text-xs font-semibold"
+              title={item.key}
+            >
+              {item.key}
+            </span>
+          </Button>
+        );
+      }
+      case "rawClassName":
+        return (
+          <span
+            className="block truncate font-mono text-xs"
+            title={item.rawClassName}
+          >
+            {getSimpleClassName(item.rawClassName)}
+          </span>
+        );
+      case "isBuiltin":
+        return (
+          <Chip
+            color={item.isBuiltin ? "success" : "default"}
+            size="sm"
+            variant="soft"
+          >
+            {item.isBuiltin ? "内置" : "自定义"}
+          </Chip>
+        );
+      case "signedness":
+        return item.signedness === "NONE" ? (
+          <span className="text-muted">—</span>
+        ) : (
+          <Chip
+            color={item.signedness === "SIGNED" ? "default" : "accent"}
+            size="sm"
+            variant="soft"
+          >
+            {item.signedness === "SIGNED" ? "有符号" : "无符号"}
+          </Chip>
+        );
+      case "endian":
+        return item.endian === "NONE" ? (
+          <span className="text-muted">—</span>
+        ) : (
+          <Chip
+            color={item.endian === "BIG_ENDIAN" ? "accent" : "default"}
+            size="sm"
+            variant="soft"
+          >
+            {item.endian === "BIG_ENDIAN" ? "大端" : "小端"}
+          </Chip>
+        );
+      case "charset":
+        return item.charset && item.charset !== "NONE" ? (
+          <span className="font-mono text-xs">{item.charset}</span>
+        ) : (
+          <span className="text-muted">—</span>
+        );
+    }
+  };
 
   return (
-    <PageSection className="box-border h-full">
-      {topContent}
-      <div className="flex flex-1 flex-col gap-2 overflow-y-auto">
-        {tableData?.data?.map((item, idx) => (
-          <CodecCard key={`${item.key}-${idx}`} idx={idx} item={item} />
-        ))}
-        {(!tableData?.data || tableData.data.length === 0) && (
-          <p className="py-8 text-center text-muted">暂无数据</p>
-        )}
-      </div>
-      <ListPageFooter
+    <PageSection>
+      <DataTable
+        stickyHeader
+        ariaLabel="编解码器列表"
+        columns={columns}
+        emptyMessage={
+          Object.keys(extraParams).length > 0 ? "没有匹配结果" : "暂无数据"
+        }
+        filters={topContent}
+        fixedLayoutMinWidth="56rem"
+        items={items}
+        loadFailure={
+          error
+            ? {
+                receivedAt: tableData?.receivedAt,
+                retrying: isValidating,
+                onRetry: () => void mutate(),
+              }
+            : undefined
+        }
+        loading={isLoading}
         page={page}
+        pageSize={pageSize}
         pages={pages}
-        total={tableData?.total ?? 0}
-        onPageChange={setPage}
+        renderCell={renderCell}
+        renderRowDetails={(item) =>
+          expandedKeys.has(item.key) ? <CodecDetail item={item} /> : null
+        }
+        tableRootProps={{
+          variant: "primary",
+          className: "[&_[data-slot=table-cell]]:py-1.5",
+        }}
+        total={tableData?.total}
+        onPageChange={(nextPage) => {
+          setExpandedKeys(new Set());
+          setPage(nextPage);
+        }}
+        onPageSizeChange={setPageSize}
       />
     </PageSection>
   );

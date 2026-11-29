@@ -36,10 +36,14 @@ public record ServerInfoVo(
         SimpleTypes.JavaInfo java,
         SimpleTypes.OsInfo os,
         XtreamJt808ServerProperties jt808ServerConfig,
-        Dependencies dependencies) {
+        Dependencies dependencies,
+        DashboardFeatures dashboardFeatures) {
 
-    public ServerInfoVo(Instant serverStartupTime, XtreamJt808ServerProperties configuration) {
-        this(serverStartupTime, SimpleTypes.JavaInfo.INSTANCE, SimpleTypes.OsInfo.INSTANCE, configuration, Dependencies.INSTANCE);
+    public ServerInfoVo(Instant serverStartupTime, XtreamJt808ServerProperties configuration, DashboardFeatures dashboardFeatures) {
+        this(serverStartupTime, SimpleTypes.JavaInfo.INSTANCE, SimpleTypes.OsInfo.INSTANCE, configuration, Dependencies.INSTANCE, dashboardFeatures);
+    }
+
+    public record DashboardFeatures(boolean metricsHeatmapEnabled) {
     }
 
     public record Dependencies(

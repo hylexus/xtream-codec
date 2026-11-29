@@ -107,10 +107,10 @@ Full upstream license: licenses/source/open_source_licenses.txt [MulanPSL-2.0-sk
 
 Micrometer 1.13.0, Apache License, Version 2.0
 Copyright 2017 VMware, Inc.
-DefaultJt808DashboardMetricsService#getThreadStateCount 复制了
-io.micrometer.core.instrument.binder.jvm.JvmThreadMetrics 中明确标记的方法。
-DefaultJt808DashboardMetricsService#getThreadStateCount copies the marked
-method from io.micrometer.core.instrument.binder.jvm.JvmThreadMetrics.
+DefaultJt808DashboardMetricsService#simpleJvmThreadMetrics 中的线程状态计数
+基于 io.micrometer.core.instrument.binder.jvm.JvmThreadMetrics#getThreadStateCount 改写。
+Thread state counting in DefaultJt808DashboardMetricsService#simpleJvmThreadMetrics
+is adapted from io.micrometer.core.instrument.binder.jvm.JvmThreadMetrics#getThreadStateCount.
 
 比较类将 Jon Schneider 和 Johnny Lim 列为上游类作者。
 The compared class lists Jon Schneider and Johnny Lim as upstream class authors.

@@ -1,10 +1,11 @@
 import { Table } from "@heroui/react";
 import clsx from "clsx";
-import { ComponentProps, CSSProperties, Key, ReactNode } from "react";
+import { ComponentProps, CSSProperties, Fragment, Key, ReactNode } from "react";
 
-import { PagePagination } from "@/components/page-pagination.tsx";
+import { ListPageFooter } from "@/components/list-page-footer.tsx";
+import { ListCard } from "@/components/ui/list-card.tsx";
+import { ListRequestError } from "@/components/ui/list-request-error.tsx";
 import { LoadingPanel } from "@/components/ui/loading-panel.tsx";
-import { TableCard } from "@/components/ui/table-card.tsx";
 
 export type DataTableColumn<T> = {
   key: keyof T | string;
@@ -15,22 +16,25 @@ export type DataTableColumn<T> = {
 
 type DataTableProps<T extends { id?: string }> = {
   label?: string;
-  total: number;
+  total?: number;
   columns: DataTableColumn<T>[];
   items: T[];
   ariaLabel: string;
   page: number;
   pages: number;
+  pageSize: number;
   onPageChange: (page: number) => void;
+  onPageSizeChange: (pageSize: number) => void;
   renderCell: (item: T, columnKey: Key) => ReactNode;
-  searchAction?: ReactNode;
+  renderRowDetails?: (item: T) => ReactNode;
+  actions?: ReactNode;
   searchPlaceholder?: string;
   searchValue?: string;
   onSearchChange?: (value: string) => void;
   loading?: boolean;
-  toolbar?: ReactNode;
-  paginationControls?: ReactNode;
-  fitAvailableHeight?: boolean;
+  loadFailure?: ComponentProps<typeof ListRequestError>;
+  emptyMessage?: string;
+  filters?: ReactNode;
   stickyHeader?: boolean;
   fixedLayoutMinWidth?: CSSProperties["minWidth"];
   tableRootProps?: Pick<
@@ -47,67 +51,60 @@ export function DataTable<T extends { id?: string }>({
   ariaLabel,
   page,
   pages,
+  pageSize,
   onPageChange,
+  onPageSizeChange,
   renderCell,
-  searchAction,
+  renderRowDetails,
+  actions,
   searchPlaceholder,
   searchValue,
   onSearchChange,
   loading,
-  toolbar,
-  paginationControls,
-  fitAvailableHeight,
+  loadFailure,
+  emptyMessage = "暂无数据",
+  filters,
   stickyHeader,
   fixedLayoutMinWidth,
   tableRootProps,
 }: DataTableProps<T>) {
   const fixedLayout = fixedLayoutMinWidth != null;
+  const hasResult = total != null;
 
   return (
-    <TableCard
-      fitAvailableHeight={fitAvailableHeight}
+    <ListCard
+      actions={actions}
+      filters={filters}
       footer={
-        <>
-          <p className="text-sm text-muted">共 {total} 条</p>
-          {pages > 0 ? (
-            <div
-              className={
-                paginationControls ? "min-w-0 flex-[1_1_15rem]" : "contents"
-              }
-            >
-              <PagePagination
-                page={page}
-                total={pages}
-                onChange={onPageChange}
-              />
-            </div>
-          ) : null}
-          {paginationControls}
-        </>
+        <ListPageFooter
+          page={page}
+          pageSize={pageSize}
+          pages={pages}
+          total={total}
+          onPageChange={onPageChange}
+          onPageSizeChange={onPageSizeChange}
+        />
       }
-      footerClassName={paginationControls ? "pt-2" : undefined}
-      searchAction={searchAction}
       searchPlaceholder={searchPlaceholder}
       searchValue={searchValue}
       title={label}
-      toolbar={toolbar}
       total={total}
       onSearchChange={onSearchChange}
     >
-      {loading && items.length === 0 ? (
-        <LoadingPanel />
-      ) : (
+      {loadFailure ? <ListRequestError {...loadFailure} /> : null}
+      {loading && !hasResult && !loadFailure ? <LoadingPanel /> : null}
+      {hasResult ? (
         <Table.Root
           {...tableRootProps}
           className={clsx(
-            "w-full",
-            fitAvailableHeight && "flex min-h-0 flex-col",
+            "flex min-h-0 w-full flex-col",
+            renderRowDetails && "@container",
             tableRootProps?.className,
           )}
         >
           <Table.ScrollContainer
             className={clsx(
-              fitAvailableHeight ? "min-h-0" : "max-h-[70vh]",
+              "min-h-0",
               fixedLayout && "[scrollbar-gutter:stable]",
             )}
           >
@@ -130,21 +127,46 @@ export function DataTable<T extends { id?: string }>({
                   </Table.Column>
                 ))}
               </Table.Header>
-              <Table.Body items={items}>
-                {(item) => (
-                  <Table.Row id={String(item?.id ?? "")}>
-                    {columns.map((column) => (
-                      <Table.Cell key={String(column.key)}>
-                        {renderCell(item, column.key as Key)}
-                      </Table.Cell>
-                    ))}
-                  </Table.Row>
+              <Table.Body
+                renderEmptyState={() => (
+                  <p
+                    className="px-4 py-8 text-center text-sm text-muted"
+                    role="status"
+                  >
+                    {emptyMessage}
+                  </p>
                 )}
+              >
+                {items.map((item) => {
+                  const id = String(item?.id ?? "");
+                  const details = renderRowDetails?.(item);
+
+                  return (
+                    <Fragment key={id}>
+                      <Table.Row id={id} value={item}>
+                        {columns.map((column) => (
+                          <Table.Cell key={String(column.key)}>
+                            {renderCell(item, column.key as Key)}
+                          </Table.Cell>
+                        ))}
+                      </Table.Row>
+                      {details != null ? (
+                        <Table.Row id={`details:${id}`}>
+                          <Table.Cell colSpan={columns.length}>
+                            <div className="max-w-[calc(100cqw-2.5rem)]">
+                              {details}
+                            </div>
+                          </Table.Cell>
+                        </Table.Row>
+                      ) : null}
+                    </Fragment>
+                  );
+                })}
               </Table.Body>
             </Table.Content>
           </Table.ScrollContainer>
         </Table.Root>
-      )}
-    </TableCard>
+      ) : null}
+    </ListCard>
   );
 }

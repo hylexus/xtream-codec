@@ -11,6 +11,7 @@ import { Dump, Group, SelectedDumpContext, ThreadDumpEntry } from "./types.ts";
 import { DumpBarSegment, collectThreadsAtDump } from "./utils.ts";
 
 import { Segment } from "@/components/ui/segment.tsx";
+import { ListCard } from "@/components/ui/list-card.tsx";
 
 /** Thread Dump 页：SSE 订阅 + 时间轴 + 详情抽屉 */
 export function DumpView() {
@@ -171,34 +172,41 @@ export function DumpView() {
   }, []);
 
   return (
-    <div className="flex w-full min-w-0 flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Segment
-          aria-label="展示方式"
-          selectedKey={viewMode}
-          variant="default"
-          onSelectionChange={(key) => setViewMode(key as DumpViewMode)}
-        >
-          <Segment.Item id="grouped">分组</Segment.Item>
-          <Segment.Item id="flat">
-            <Segment.Separator />
-            平铺
-          </Segment.Item>
-        </Segment>
-        <span className="text-xs text-muted-foreground">
-          {groups.length} 个分组 ·{" "}
-          {groups.reduce((n, g) => n + g.threads.length, 0)} 条线程
-        </span>
-      </div>
-      <DumpTimelineChart
-        groups={groups}
-        hoveredSegment={hoveredSegment}
-        selectedDump={selectedDump}
-        viewMode={viewMode}
-        windowStartMs={windowStartMs}
-        onBarClick={handleBarClick}
-        onBarHover={setHoveredSegment}
-      />
+    <>
+      <ListCard
+        actions={
+          <span className="text-xs text-muted">
+            {groups.length} 个分组 ·{" "}
+            {groups.reduce((n, g) => n + g.threads.length, 0)} 条线程
+          </span>
+        }
+        filters={
+          <Segment
+            aria-label="展示方式"
+            selectedKey={viewMode}
+            variant="default"
+            onSelectionChange={(key) => setViewMode(key as DumpViewMode)}
+          >
+            <Segment.Item id="grouped">分组</Segment.Item>
+            <Segment.Item id="flat">
+              <Segment.Separator />
+              平铺
+            </Segment.Item>
+          </Segment>
+        }
+      >
+        <div className="min-h-0 overflow-auto border-t border-separator">
+          <DumpTimelineChart
+            groups={groups}
+            hoveredSegment={hoveredSegment}
+            selectedDump={selectedDump}
+            viewMode={viewMode}
+            windowStartMs={windowStartMs}
+            onBarClick={handleBarClick}
+            onBarHover={setHoveredSegment}
+          />
+        </div>
+      </ListCard>
       <DumpDetailDrawer
         context={selectedDump}
         isOpen={drawerOpen}
@@ -211,6 +219,6 @@ export function DumpView() {
         }}
         onThreadHover={handleDrawerThreadHover}
       />
-    </div>
+    </>
   );
 }

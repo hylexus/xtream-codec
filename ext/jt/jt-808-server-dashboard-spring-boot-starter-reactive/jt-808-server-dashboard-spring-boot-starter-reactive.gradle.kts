@@ -19,6 +19,7 @@ dependencies {
     // runtime
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
+    testImplementation("io.micrometer:micrometer-core")
     testImplementation("org.mockito:mockito-core")
 }
 

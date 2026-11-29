@@ -18,6 +18,7 @@ import { TraceInspector } from "./trace-inspector";
 import { TraceNodeView } from "./trace-node-view";
 
 import { LuCloneIcon } from "@/components/icons.tsx";
+import { DashboardCard } from "@/components/ui/dashboard-card.tsx";
 import { CodecTraceNode, CodecTraceView } from "@/types";
 
 const TRACE_FULLSCREEN_SPLIT_STORAGE_KEY = "xtream.debug.traceFullscreenSplit";
@@ -658,19 +659,24 @@ export const TracePanel = ({
 
   if (!trace) {
     return (
-      <section className="overflow-hidden rounded-2xl border border-border/70 bg-background/80 shadow-[0_10px_30px_-24px_rgb(0_0_0/0.6)]">
-        <div className="grid gap-4 p-4 xl:grid-cols-[minmax(0,1.45fr)_340px]">
-          <div className="min-h-140 rounded-2xl border border-dashed border-border/70 bg-background-secondary/40" />
-          <div className="min-h-140 rounded-2xl border border-dashed border-border/70 bg-background-secondary/40" />
-        </div>
-      </section>
+      <DashboardCard className="h-auto! p-3 sm:p-4">
+        {traceTitle ? (
+          <div className="text-sm font-medium">{traceTitle}</div>
+        ) : null}
+        <p className="rounded-lg bg-background-secondary px-4 py-8 text-center text-sm text-muted">
+          {result == null
+            ? "运行编解码后在这里查看 Trace"
+            : "本次操作没有返回 Trace"}
+        </p>
+        {result != null ? <RawResultPanel result={result} /> : null}
+      </DashboardCard>
     );
   }
 
   return (
     <>
-      <section className="overflow-hidden rounded-2xl border border-border/70 bg-background/80 shadow-[0_10px_30px_-24px_rgb(0_0_0/0.6)]">
-        <div className="flex items-center justify-between gap-3 border-b border-border/60 bg-background-secondary/45 px-4 py-3">
+      <DashboardCard className="h-auto! min-w-0 gap-0 p-0">
+        <div className="flex items-center justify-between gap-3 border-b border-separator px-3 py-3 sm:px-4">
           <div className="flex min-w-0 items-center gap-3">
             <Tooltip>
               <Tooltip.Trigger>
@@ -690,7 +696,7 @@ export const TracePanel = ({
           </Chip>
         </div>
 
-        <div className="grid gap-4 p-4 xl:grid-cols-[minmax(0,1.45fr)_340px]">
+        <div className="grid gap-4 p-3 sm:p-4 xl:grid-cols-[minmax(0,1.45fr)_340px]">
           <div className="min-w-0">{renderTraceTreeSection()}</div>
 
           <aside className="min-w-0">
@@ -700,11 +706,11 @@ export const TracePanel = ({
           {renderPayloadSection()}
         </div>
         {showRawResult ? (
-          <div className="px-4 pb-4">
+          <div className="px-3 pb-3 sm:px-4 sm:pb-4">
             <RawResultPanel result={result} trace={trace} />
           </div>
         ) : null}
-      </section>
+      </DashboardCard>
 
       {isTraceFullscreen ? (
         <div className="fixed inset-0 z-[80] bg-background/95 p-3 text-foreground backdrop-blur-xl">

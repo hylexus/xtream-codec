@@ -22,10 +22,11 @@ export function FilterOptionGroup({
   compact,
 }: FilterOptionGroupProps) {
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex min-w-0 max-w-full items-center gap-2 overflow-x-auto">
       <span className="shrink-0 text-xs text-muted">{label}</span>
       <Segment
         aria-label={label}
+        className="shrink-0"
         selectedKey={value}
         variant="default"
         onSelectionChange={(key) => onChange(String(key))}

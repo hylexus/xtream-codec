@@ -1,22 +1,9 @@
-import { Table } from "@heroui/react";
-import {
-  FC,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-  type RefObject,
-} from "react";
+import { Table, Tooltip } from "@heroui/react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useCountUp } from "react-countup";
 
-import { siteConfig } from "@/config/site.ts";
 import { TrendChip } from "@/components/ui/trend-chip.tsx";
-import {
-  dashboardLabel,
-  dashboardMetricMd,
-} from "@/components/ui/dashboard-typography.tsx";
-import { getKeyValue } from "@/utils/get-key-value.ts";
+import { formatMetric } from "@/utils/dashboard-metrics.ts";
 
 /** 数字滚动动画（KPI / 图表大数） */
 export function CountNumber({ end }: { end: number }) {
@@ -35,14 +22,14 @@ export function CountNumber({ end }: { end: number }) {
 }
 
 /** 自启动时间起的运行时长 */
-export function CountTime({ start }: { start: Date }) {
+export function CountTime({ start }: { start: number }) {
   const [timeLeft, setTimeLeft] = useState("");
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
 
     const tick = () => {
-      const distance = Date.now() - start.getTime();
+      const distance = Math.max(0, Date.now() - start);
       const days = Math.floor(distance / (1000 * 60 * 60 * 24));
       const hours = Math.floor(
         (distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60),
@@ -64,61 +51,125 @@ export function CountTime({ start }: { start: Date }) {
   return <span>{timeLeft}</span>;
 }
 
-/** 消息明细 Popover 内嵌表 */
-export const MsgMiniTable: FC<{ data: unknown }> = ({ data }) => {
+const requestShareFormatter = new Intl.NumberFormat("zh-CN", {
+  style: "percent",
+  maximumFractionDigits: 2,
+});
+
+/** 通道请求明细及各消息类型的占比 */
+export function MsgMiniTable({
+  data,
+  color,
+}: {
+  data: unknown;
+  color: string;
+}) {
   const tableData = useMemo(() => {
     if (!data || typeof data !== "object") {
       return [];
     }
 
-    return Object.keys(data).map((key) => {
-      const cellValue = getKeyValue(data, key);
+    return Object.entries(data)
+      .flatMap(([id, detail]) => {
+        if (!detail || typeof detail !== "object") return [];
 
-      return {
-        id: key,
-        ...(typeof cellValue === "object" && cellValue !== null
-          ? (cellValue as object)
-          : { value: cellValue }),
-      };
-    });
+        const { messageIdAsHexString, desc, count } = detail as {
+          messageIdAsHexString?: unknown;
+          desc?: unknown;
+          count?: unknown;
+        };
+
+        if (typeof count !== "number" || !Number.isFinite(count) || count < 0) {
+          return [];
+        }
+
+        return [
+          {
+            id,
+            messageId:
+              typeof messageIdAsHexString === "string"
+                ? messageIdAsHexString
+                : id,
+            description: typeof desc === "string" && desc ? desc : "—",
+            count,
+          },
+        ];
+      })
+      .sort((left, right) => right.count - left.count);
   }, [data]);
-
-  const columns = [
-    { id: "messageIdAsHexString", name: "消息ID" },
-    { id: "desc", name: "消息描述" },
-    { id: "count", name: "总数" },
-  ];
+  const total = tableData.reduce((sum, row) => sum + row.count, 0);
 
   return (
-    <Table.Root className="max-h-[520px] min-h-[100px] w-full overflow-auto shadow-none">
-      <Table.ScrollContainer>
-        <Table.Content aria-label="Detail">
-          <Table.Header>
-            {columns.map((col) => (
-              <Table.Column
-                key={col.id}
-                isRowHeader={col.id === "messageIdAsHexString"}
-              >
-                {col.name}
-              </Table.Column>
-            ))}
+    <Table.Root className="w-full shadow-none">
+      <Table.ScrollContainer className="max-h-[min(24rem,55dvh)]">
+        <Table.Content aria-label="消息请求构成" className="table-fixed">
+          <Table.Header className="sticky top-0 z-10">
+            <Table.Column isRowHeader className="w-18 px-2 whitespace-nowrap">
+              消息 ID
+            </Table.Column>
+            <Table.Column className="px-2">消息描述</Table.Column>
+            <Table.Column className="w-[44%] px-2 text-right">
+              请求数 / 占比
+            </Table.Column>
           </Table.Header>
-          <Table.Body items={tableData}>
-            {(item: Record<string, unknown>) => (
-              <Table.Row id={String(item.id)}>
-                {columns.map((col) => (
-                  <Table.Cell key={col.id}>
-                    {getKeyValue(item, col.id) as ReactNode}
-                  </Table.Cell>
-                ))}
-              </Table.Row>
+          <Table.Body
+            items={tableData}
+            renderEmptyState={() => (
+              <p className="px-3 py-5 text-center text-xs text-muted">
+                暂无消息明细
+              </p>
             )}
+          >
+            {({ id, messageId, description, count }) => {
+              const share = total > 0 ? count / total : null;
+              const shareText =
+                share == null
+                  ? "—"
+                  : share > 0 && share < 0.0001
+                    ? "<0.01%"
+                    : requestShareFormatter.format(share);
+
+              return (
+                <Table.Row id={id}>
+                  <Table.Cell className="px-2 py-2 font-mono text-xs wrap-anywhere">
+                    {messageId}
+                  </Table.Cell>
+                  <Table.Cell className="px-2 py-2 text-xs wrap-anywhere">
+                    {description}
+                  </Table.Cell>
+                  <Table.Cell className="px-2 py-2 text-xs tabular-nums">
+                    <div className="flex flex-wrap items-baseline justify-end gap-x-2">
+                      <span className="font-medium wrap-anywhere text-foreground">
+                        {formatMetric(count)}
+                      </span>
+                      <span className="whitespace-nowrap text-muted">
+                        {shareText}
+                      </span>
+                    </div>
+                    {share != null ? (
+                      <div
+                        aria-hidden="true"
+                        className="mt-1.5 h-1 overflow-hidden rounded-full bg-default"
+                      >
+                        <div
+                          className="h-full rounded-full"
+                          style={{
+                            width: `${share * 100}%`,
+                            backgroundColor: color,
+                          }}
+                        />
+                      </div>
+                    ) : null}
+                  </Table.Cell>
+                </Table.Row>
+              );
+            }}
           </Table.Body>
         </Table.Content>
       </Table.ScrollContainer>
     </Table.Root>
   );
-};
+}
 
 export type ChartMiniStatTrend = {
   value: string;
@@ -128,24 +179,43 @@ export type ChartMiniStatTrend = {
 export type ChartMiniStatProps = {
   label: string;
   value: number | string;
+  description?: string;
+  valueClassName?: string;
   trend?: ChartMiniStatTrend;
 };
 
 /** 图表卡片顶栏子指标 */
-export function ChartMiniStat({ label, value, trend }: ChartMiniStatProps) {
+export function ChartMiniStat({
+  label,
+  value,
+  description,
+  valueClassName = "text-foreground",
+  trend,
+}: ChartMiniStatProps) {
   const numeric = typeof value === "number";
 
   return (
-    <div className="min-w-0">
-      <p className={dashboardLabel}>{label}</p>
-      <div className="mt-1.5 flex flex-wrap items-end gap-2">
-        <p className={dashboardMetricMd}>
+    <div className="flex items-baseline gap-1.5 text-xs whitespace-nowrap">
+      <dt className="text-muted">
+        {description ? (
+          <Tooltip>
+            <Tooltip.Trigger className="cursor-help rounded-sm underline decoration-dotted underline-offset-2 focus-visible:outline-2 focus-visible:outline-focus">
+              {label}
+            </Tooltip.Trigger>
+            <Tooltip.Content>{description}</Tooltip.Content>
+          </Tooltip>
+        ) : (
+          label
+        )}
+      </dt>
+      <dd className="m-0 flex items-center gap-1.5">
+        <span className={`font-semibold tabular-nums ${valueClassName}`}>
           {numeric ? <CountNumber end={value} /> : value}
-        </p>
+        </span>
         {trend ? (
           <TrendChip direction={trend.direction} value={trend.value} />
         ) : null}
-      </div>
+      </dd>
     </div>
   );
 }
@@ -165,8 +235,11 @@ function greetingLabel() {
 
 export function DashboardGreeting() {
   return (
-    <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-      {greetingLabel()}，欢迎使用 {siteConfig.name}
+    <h1 className="text-[13px] font-semibold tracking-tight text-foreground min-[360px]:text-base @min-[46rem]:text-2xl">
+      <span className="whitespace-nowrap @min-[46rem]:hidden">仪表盘</span>
+      <span className="hidden @min-[46rem]:inline">
+        {greetingLabel()}，欢迎回来
+      </span>
     </h1>
   );
 }

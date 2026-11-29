@@ -37,15 +37,23 @@ public class BuiltinJt808DashboardCommonController {
 
     private final XtreamJt808ServerProperties serverProperties;
     private final Jt808DashboardMappingService dashboardMappingService;
+    private final boolean metricsHeatmapEnabled;
 
     public BuiltinJt808DashboardCommonController(XtreamJt808ServerProperties serverProperties, Jt808DashboardMappingService dashboardMappingService) {
+        this(serverProperties, dashboardMappingService, false);
+    }
+
+    public BuiltinJt808DashboardCommonController(
+            XtreamJt808ServerProperties serverProperties, Jt808DashboardMappingService dashboardMappingService,
+            boolean metricsHeatmapEnabled) {
         this.serverProperties = serverProperties;
         this.dashboardMappingService = dashboardMappingService;
+        this.metricsHeatmapEnabled = metricsHeatmapEnabled;
     }
 
     @GetMapping("/server-info")
     public ServerInfoVo serverInfo() {
-        return new ServerInfoVo(this.serverStartupTime, this.serverProperties);
+        return new ServerInfoVo(this.serverStartupTime, this.serverProperties, new ServerInfoVo.DashboardFeatures(this.metricsHeatmapEnabled));
     }
 
     @GetMapping("/actuator/mappings")

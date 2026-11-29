@@ -12,21 +12,25 @@ export const SESSION_METRIC_KEYS = [
   {
     key: "tcpInstructionSession",
     protocolType: "TCP",
+    serverKey: "instructionServer",
     serverRole: "指令服务器",
   },
   {
     key: "tcpAttachmentSession",
     protocolType: "TCP",
+    serverKey: "attachmentServer",
     serverRole: "附件服务器",
   },
   {
     key: "udpInstructionSession",
     protocolType: "UDP",
+    serverKey: "instructionServer",
     serverRole: "指令服务器",
   },
   {
     key: "udpAttachmentSession",
     protocolType: "UDP",
+    serverKey: "attachmentServer",
     serverRole: "附件服务器",
   },
 ] as const;
@@ -82,78 +86,93 @@ export function sliceForKey(metrics: Metrics, key: string): MetricSlice {
   return asMetricSlice(getKeyValue(metrics, key));
 }
 
+const metricFormatter = new Intl.NumberFormat("zh-CN");
+
+export function formatMetric(value: number | null | undefined): string {
+  return value == null ? "—" : metricFormatter.format(value);
+}
+
+export function formatSampleTime(time: number): string {
+  return new Date(time).toISOString().slice(11, 19);
+}
+
+function metricNumber(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function sumMetric(
+  metrics: Metrics,
+  keys: readonly { key: string }[],
+  field: "current" | "total",
+): number | null {
+  let total = 0;
+
+  for (const { key } of keys) {
+    const value = metricNumber(sliceForKey(metrics, key)[field]);
+
+    if (value == null) return null;
+    total += value;
+  }
+
+  return total;
+}
+
 export function sumSessionCurrent(
   metrics: Metrics,
-  protocol?: "TCP" | "UDP",
-): number {
-  return SESSION_METRIC_KEYS.filter(
-    (item) => !protocol || item.protocolType === protocol,
-  ).reduce(
-    (sum, item) => sum + (sliceForKey(metrics, item.key).current ?? 0),
-    0,
+  protocol: "TCP" | "UDP",
+): number | null {
+  return sumMetric(
+    metrics,
+    SESSION_METRIC_KEYS.filter((item) => item.protocolType === protocol),
+    "current",
   );
 }
 
-export function sumRequestTotal(metrics: Metrics): number {
-  return REQUEST_METRIC_KEYS.reduce(
-    (sum, item) => sum + (sliceForKey(metrics, item.key).total ?? 0),
-    0,
-  );
+export function sumRequestTotal(metrics: Metrics): number | null {
+  return sumMetric(metrics, REQUEST_METRIC_KEYS, "total");
 }
 
-export function subscriberTotal(metrics: Metrics): number {
-  return (
-    Number(
-      getKeyValue(
-        (metrics.eventPublisher?.subscriber ?? {}) as object,
-        "total",
-      ),
-    ) || 0
-  );
+export function subscriberTotal(metrics: Metrics): number | null {
+  return metricNumber(metrics.eventPublisher?.subscriber?.total);
 }
 
-export function threadLiveCount(metrics: Metrics): number | null {
-  const threads = metrics.threads;
-
-  if (threads == null || typeof threads !== "object") {
-    return null;
-  }
-
-  const live = (threads as { live?: number }).live;
-
-  return typeof live === "number" ? live : null;
+export function threadCounts(metrics: Metrics) {
+  return {
+    live: metricNumber(metrics.threads?.live),
+    daemon: metricNumber(metrics.threads?.daemon),
+    peak: metricNumber(metrics.threads?.peak),
+    started: metricNumber(metrics.threads?.started),
+  };
 }
 
-export type TrafficChartPoint = {
-  date: string;
-  tcp: number;
-  udp: number;
+export type OverviewSample = {
+  time: number;
+  tcp: number | null;
+  udp: number | null;
+  sessions: number | null;
+  live: number | null;
+  daemon: number | null;
 };
 
-/** 流量趋势图单帧：各协议活跃会话合计 */
-export function trafficChartPoint(
+export function overviewSample(
   metrics: Metrics,
   time: string,
-): TrafficChartPoint {
+): OverviewSample | null {
+  // 服务端时间没有时区，按原始墙钟时间显示，避免浏览器时区影响坐标。
+  const timestamp = Date.parse(time.replace(" ", "T") + "Z");
+
+  if (!Number.isFinite(timestamp)) return null;
+
+  const tcp = sumSessionCurrent(metrics, "TCP");
+  const udp = sumSessionCurrent(metrics, "UDP");
+  const { live, daemon } = threadCounts(metrics);
+
   return {
-    date: time ? time.slice(11, 19) : "",
-    tcp: sumSessionCurrent(metrics, "TCP"),
-    udp: sumSessionCurrent(metrics, "UDP"),
+    time: timestamp,
+    tcp,
+    udp,
+    sessions: tcp == null || udp == null ? null : tcp + udp,
+    live,
+    daemon,
   };
-}
-
-export function threadChartPoint(metrics: Metrics, time: string) {
-  const empty = {
-    date: time.slice(11, 19),
-    started: 0,
-    peak: 0,
-    live: 0,
-    daemon: 0,
-  };
-
-  if (metrics.threads == null || typeof metrics.threads !== "object") {
-    return empty;
-  }
-
-  return { ...empty, ...metrics.threads };
 }

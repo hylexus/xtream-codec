@@ -1,17 +1,11 @@
-import {
-  Button,
-  Card,
-  Chip,
-  Input,
-  Label,
-  Spinner,
-  TextField,
-  Tooltip,
-} from "@heroui/react";
+import { Button, Chip, Input, Label, TextField, Tooltip } from "@heroui/react";
 import { FC, useEffect, useMemo, useState } from "react";
 import useSWR from "swr";
 
 import { Segment } from "@/components/ui/segment.tsx";
+import { ListCard } from "@/components/ui/list-card.tsx";
+import { ListRequestError } from "@/components/ui/list-request-error.tsx";
+import { LoadingPanel } from "@/components/ui/loading-panel.tsx";
 import { PageShell } from "@/components/ui/page-shell.tsx";
 import { request } from "@/utils/request.ts";
 
@@ -134,23 +128,24 @@ export const MappingsPage = () => {
   const [searchKey, setSearchKey] = useState("");
   const [groupBy, setGroupBy] = useState<string>("messageId");
 
-  const { data, isLoading } = useSWR<{
-    dispatcherXtreamHandler: HandlerInfo[];
-  }>(
+  const { data, error, isLoading, isValidating, mutate } = useSWR(
     "mappings",
-    () =>
-      request({
+    async () => {
+      const result = await request<{ dispatcherXtreamHandler: HandlerInfo[] }>({
         path: "actuator/mappings",
         method: "GET",
-      }),
-    {},
+      });
+
+      return { ...result, receivedAt: Date.now() };
+    },
   );
 
   const rawData = data?.dispatcherXtreamHandler ?? EMPTY_HANDLER_LIST;
 
   const filteredData = useMemo(() => {
-    if (!searchKey.trim()) return rawData;
-    const key = searchKey.toLowerCase();
+    const key = searchKey.trim().toLowerCase();
+
+    if (!key) return rawData;
 
     return rawData.filter(
       (item) =>
@@ -255,9 +250,6 @@ export const MappingsPage = () => {
   const expandAll = () => setExpanded(expandedKeys);
   const collapseAll = () => setExpanded(new Set());
 
-  const loadingState =
-    isLoading && filteredData.length === 0 ? "loading" : "idle";
-
   const getGroupLabel = (group: GroupData) => {
     if (groupBy === "status") {
       const colors: Record<string, "success" | "warning" | "danger"> = {
@@ -282,219 +274,204 @@ export const MappingsPage = () => {
       );
     }
 
-    return <span className="font-mono">{group.label}</span>;
+    return (
+      <span className="min-w-0 font-mono wrap-anywhere">{group.label}</span>
+    );
   };
 
   const getGroupHeader = (group: GroupData) => {
-    if (groupBy === "messageId") {
-      return (
-        <div className="flex items-center gap-2">
-          <button
-            className="flex h-5 w-5 items-center justify-center text-xs text-default-400 transition-colors hover:text-default-600"
-            type="button"
-            onClick={() => toggleExpand(group.key)}
-          >
-            {expanded.has(group.key) ? "▼" : "▶"}
-          </button>
-          <Chip className="font-mono" size="sm" variant="soft">
-            {group.label}
-          </Chip>
-          <span className="text-sm">{group.subLabel}</span>
-          <Chip color="default" size="sm" variant="tertiary">
-            {group.handlers.length} 个
-          </Chip>
-        </div>
-      );
-    }
-
     return (
-      <div className="flex items-center gap-2">
-        <button
-          className="flex h-5 w-5 items-center justify-center text-xs text-default-400 transition-colors hover:text-default-600"
-          type="button"
-          onClick={() => toggleExpand(group.key)}
-        >
+      <Button
+        aria-expanded={expanded.has(group.key)}
+        className="h-auto min-h-12 w-full flex-wrap justify-start rounded-lg px-3 py-2 text-left whitespace-normal"
+        variant="ghost"
+        onPress={() => toggleExpand(group.key)}
+      >
+        <span aria-hidden="true" className="text-xs text-muted">
           {expanded.has(group.key) ? "▼" : "▶"}
-        </button>
-        {getGroupLabel(group)}
+        </span>
+        {groupBy === "messageId" ? (
+          <>
+            <Chip className="font-mono" size="sm" variant="soft">
+              {group.label}
+            </Chip>
+            <span className="min-w-0 text-sm wrap-anywhere">
+              {group.subLabel}
+            </span>
+          </>
+        ) : (
+          getGroupLabel(group)
+        )}
         <Chip color="default" size="sm" variant="tertiary">
           {group.handlers.length} 个
         </Chip>
-      </div>
+      </Button>
     );
   };
 
   return (
-    <PageShell className="h-full">
-      <div className="flex shrink-0 flex-wrap items-center gap-4">
-        <Segment
-          aria-label="分组方式"
-          selectedKey={groupBy}
-          variant="default"
-          onSelectionChange={(key) => setGroupBy(String(key))}
-        >
-          {GROUP_BY_OPTIONS.map((opt, index) => (
-            <Segment.Item key={opt.id} id={opt.id}>
-              {index > 0 ? <Segment.Separator /> : null}
-              {opt.label}
-            </Segment.Item>
-          ))}
-        </Segment>
-        <div className="flex w-96 max-w-full items-center gap-2">
-          <TextField
-            className="min-w-0 flex-1"
-            value={searchKey}
-            onChange={setSearchKey}
-          >
-            <Label className="sr-only">搜索</Label>
-            <Input placeholder="搜索消息ID、描述、处理器、调度器..." />
-          </TextField>
-        </div>
-        <div className="ml-auto flex gap-2">
-          <Button size="sm" variant="ghost" onPress={expandAll}>
-            展开全部
-          </Button>
-          <Button size="sm" variant="ghost" onPress={collapseAll}>
-            折叠全部
-          </Button>
-        </div>
-      </div>
-
-      <div className="flex shrink-0 flex-wrap gap-4">
-        <Card className="flex-1 min-w-[140px] border border-border">
-          <Card.Content className="flex flex-row items-center justify-between px-4 py-2">
-            <span className="text-sm text-default-500">总计</span>
-            <Chip color="accent" variant="soft">
-              {stats.total}
-            </Chip>
-          </Card.Content>
-        </Card>
-        <Card className="flex-1 min-w-[140px] border border-border">
-          <Card.Content className="flex flex-row items-center justify-between px-4 py-2">
-            <span className="text-sm text-default-500">非阻塞</span>
-            <Chip color="success" variant="soft">
-              {stats.nonBlocking}
-            </Chip>
-          </Card.Content>
-        </Card>
-        <Card className="flex-1 min-w-[140px] border border-border">
-          <Card.Content className="flex flex-row items-center justify-between px-4 py-2">
-            <span className="text-sm text-default-500">阻塞</span>
-            <Chip color="warning" variant="soft">
-              {stats.blocking}
-            </Chip>
-          </Card.Content>
-        </Card>
-        <Card className="flex-1 min-w-[140px] border border-border">
-          <Card.Content className="flex flex-row items-center justify-between px-4 py-2">
-            <span className="text-sm text-default-500">虚拟线程</span>
-            <Chip color="default" variant="soft">
-              {stats.virtualThread}
-            </Chip>
-          </Card.Content>
-        </Card>
-      </div>
-
-      <div className="flex-1 overflow-y-auto">
-        {isLoading && rawData.length === 0 ? (
-          <div className="flex min-h-[200px] items-center justify-center">
-            <Spinner />
-          </div>
-        ) : groupedData.length === 0 ? (
-          <div className="py-8 text-center text-default-400">暂无数据</div>
-        ) : (
-          <div
-            aria-label="mappings table"
-            className="flex flex-col gap-2"
-            role="table"
-          >
-            {loadingState === "loading" && (
-              <div className="flex justify-center py-2">
-                <Spinner />
-              </div>
-            )}
-            {groupedData.map((group) => (
-              <div
-                key={group.key}
-                className="rounded-medium border border-border"
+    <PageShell>
+      <ListCard
+        actions={
+          <>
+            <Button size="sm" variant="secondary" onPress={expandAll}>
+              展开全部
+            </Button>
+            <Button size="sm" variant="secondary" onPress={collapseAll}>
+              折叠全部
+            </Button>
+          </>
+        }
+        filters={
+          <>
+            <Segment
+              aria-label="分组方式"
+              className="max-w-full overflow-x-auto"
+              selectedKey={groupBy}
+              variant="default"
+              onSelectionChange={(key) => setGroupBy(String(key))}
+            >
+              {GROUP_BY_OPTIONS.map((opt, index) => (
+                <Segment.Item key={opt.id} id={opt.id}>
+                  {index > 0 ? <Segment.Separator /> : null}
+                  {opt.label}
+                </Segment.Item>
+              ))}
+            </Segment>
+            <div className="flex w-96 max-w-full items-center gap-2">
+              <TextField
+                className="min-w-0 flex-1"
+                value={searchKey}
+                onChange={setSearchKey}
               >
-                <div className="border-b border-border px-3 py-2">
-                  {getGroupHeader(group)}
-                </div>
-                {expanded.has(group.key) && (
-                  <div className="bg-background-tertiary/50 px-2 py-2">
-                    <table className="w-full border-collapse text-sm">
-                      <thead>
-                        <tr className="text-left text-default-500">
-                          <th className="p-2 font-medium">消息ID</th>
-                          <th className="p-2 font-medium">状态</th>
-                          <th className="p-2 font-medium">处理器</th>
-                          <th className="p-2 font-medium">协议版本</th>
-                          <th className="p-2 font-medium">调度器</th>
-                          <th className="p-2 font-medium">备注</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {group.handlers.map((handler, idx) => (
-                          <tr
-                            key={`${group.key}-${idx}`}
-                            className="border-t border-separator"
-                          >
-                            <td className="p-2 align-top">
-                              <div className="flex items-center gap-1">
-                                <Chip
-                                  className="font-mono text-xs"
-                                  size="sm"
-                                  variant="soft"
-                                >
-                                  {handler.messageIdAsHexString}
-                                </Chip>
-                                <span className="whitespace-nowrap text-xs text-default-500">
-                                  {handler.messageIdDesc}
-                                </span>
-                              </div>
-                            </td>
-                            <td className="p-2 align-top">
-                              <StatusChip item={handler} />
-                            </td>
-                            <td className="p-2 align-top">
-                              <Tooltip>
-                                <Tooltip.Trigger>
-                                  <span className="cursor-pointer font-mono text-xs">
-                                    {handler.handler.replace(/^.*\./, "")}
-                                  </span>
-                                </Tooltip.Trigger>
-                                <Tooltip.Content>
-                                  <span className="max-w-md break-all text-xs">
-                                    {handler.handler}
-                                  </span>
-                                </Tooltip.Content>
-                              </Tooltip>
-                            </td>
-                            <td className="p-2 align-top">
-                              <VersionChip version={handler.version} />
-                            </td>
-                            <td className="p-2 align-top">
-                              <span className="font-mono text-xs text-default-500">
-                                {handler.scheduler}
-                              </span>
-                            </td>
-                            <td className="p-2 align-top">
-                              <span className="text-xs text-default-400">
-                                {handler.handlerDesc || "-"}
-                              </span>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
+                <Label className="sr-only">搜索</Label>
+                <Input
+                  className="h-8 py-0 text-sm"
+                  placeholder="搜索消息ID、描述、处理器、调度器..."
+                  variant="secondary"
+                />
+              </TextField>
+            </div>
+          </>
+        }
+        footer={
+          data && (
+            <div className="flex flex-wrap items-center gap-2 text-sm text-muted tabular-nums">
+              <span>共 {stats.total} 个映射</span>
+              <Chip color="success" size="sm" variant="soft">
+                非阻塞 {stats.nonBlocking}
+              </Chip>
+              <Chip color="warning" size="sm" variant="soft">
+                阻塞 {stats.blocking}
+              </Chip>
+              <Chip size="sm" variant="soft">
+                虚拟线程 {stats.virtualThread}
+              </Chip>
+            </div>
+          )
+        }
+      >
+        {error ? (
+          <ListRequestError
+            receivedAt={data?.receivedAt}
+            retrying={isValidating}
+            onRetry={() => void mutate()}
+          />
+        ) : null}
+        {isLoading && !data && !error ? <LoadingPanel /> : null}
+        <div className="min-h-0 overflow-y-auto border-t border-separator empty:border-0">
+          {groupedData.length === 0 ? (
+            data ? (
+              <div
+                className="py-8 text-center text-sm text-muted"
+                role="status"
+              >
+                {searchKey.trim() ? "没有匹配结果" : "暂无请求映射"}
               </div>
-            ))}
-          </div>
-        )}
-      </div>
+            ) : null
+          ) : (
+            <div className="divide-y divide-separator">
+              {groupedData.map((group) => (
+                <div key={group.key}>
+                  {getGroupHeader(group)}
+                  {expanded.has(group.key) && (
+                    <div className="mb-2 overflow-x-auto rounded-lg bg-background-secondary p-2">
+                      <table
+                        aria-label={group.label}
+                        className="w-full min-w-[42rem] border-collapse text-sm"
+                      >
+                        <thead>
+                          <tr className="text-left text-default-500">
+                            <th className="p-2 font-medium">消息ID</th>
+                            <th className="p-2 font-medium">状态</th>
+                            <th className="p-2 font-medium">处理器</th>
+                            <th className="p-2 font-medium">协议版本</th>
+                            <th className="p-2 font-medium">调度器</th>
+                            <th className="p-2 font-medium">备注</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {group.handlers.map((handler, idx) => (
+                            <tr
+                              key={`${group.key}-${idx}`}
+                              className="border-t border-separator"
+                            >
+                              <td className="p-2 align-top">
+                                <div className="flex items-center gap-1">
+                                  <Chip
+                                    className="font-mono text-xs"
+                                    size="sm"
+                                    variant="soft"
+                                  >
+                                    {handler.messageIdAsHexString}
+                                  </Chip>
+                                  <span className="whitespace-nowrap text-xs text-default-500">
+                                    {handler.messageIdDesc}
+                                  </span>
+                                </div>
+                              </td>
+                              <td className="p-2 align-top">
+                                <StatusChip item={handler} />
+                              </td>
+                              <td className="p-2 align-top">
+                                <Tooltip>
+                                  <Tooltip.Trigger>
+                                    <span className="cursor-pointer font-mono text-xs">
+                                      {handler.handler.replace(/^.*\./, "")}
+                                    </span>
+                                  </Tooltip.Trigger>
+                                  <Tooltip.Content>
+                                    <span className="max-w-md break-all text-xs">
+                                      {handler.handler}
+                                    </span>
+                                  </Tooltip.Content>
+                                </Tooltip>
+                              </td>
+                              <td className="p-2 align-top">
+                                <VersionChip version={handler.version} />
+                              </td>
+                              <td className="p-2 align-top">
+                                <span className="font-mono text-xs text-default-500">
+                                  {handler.scheduler}
+                                </span>
+                              </td>
+                              <td className="p-2 align-top">
+                                <span className="text-xs text-default-400">
+                                  {handler.handlerDesc || "-"}
+                                </span>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </ListCard>
     </PageShell>
   );
 };

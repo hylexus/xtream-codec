@@ -1,18 +1,15 @@
 import { createBrowserRouter, RouterProvider } from "react-router-dom";
 
-import { DebugPage } from "@/pages/debug.tsx";
-import { AttachmentPage } from "@/pages/attachment.tsx";
-import { InstructionPage } from "@/pages/instruction.tsx";
-import { DashboardPage } from "@/pages/dashboard.tsx";
-import { ConfigurationPage } from "@/pages/configuration.tsx";
+import { LoadingPanel } from "@/components/ui/loading-panel.tsx";
 import { DashboardLayout } from "@/layouts/dashboard.tsx";
-import { SubscribePage } from "@/pages/subscriber.tsx";
-import { MappingsPage } from "@/pages/mappings.tsx";
-import { DumpPage } from "@/pages/dump.tsx";
 import { loader as rootLoader } from "@/routes/root.tsx";
-import { ThreadsPage } from "@/pages/threads.tsx";
-import { BeanMetadataPage } from "@/pages/bean-metadata.tsx";
-import { CodecMetadataPage } from "@/pages/codec-metadata.tsx";
+import { dashboardPaths } from "@/config/site.ts";
+import { RouteErrorPage } from "@/pages/route-error.tsx";
+
+const loadDashboard = () =>
+  import("@/pages/dashboard.tsx").then(({ DashboardPage }) => ({
+    Component: DashboardPage,
+  }));
 
 const router = createBrowserRouter(
   [
@@ -20,64 +17,109 @@ const router = createBrowserRouter(
       path: "/",
       id: "root",
       element: <DashboardLayout />,
+      errorElement: <RouteErrorPage />,
       loader: rootLoader,
       children: [
         {
           index: true,
-          element: <DashboardPage />,
+          lazy: loadDashboard,
         },
         {
           path: "dashboard",
-          element: <DashboardPage />,
+          lazy: loadDashboard,
         },
         {
-          path: "instruction",
-          element: <InstructionPage />,
+          path: dashboardPaths.instructionSessions,
+          lazy: () =>
+            import("@/pages/instruction.tsx").then(({ InstructionPage }) => ({
+              Component: InstructionPage,
+            })),
         },
         {
-          path: "attachment",
-          element: <AttachmentPage />,
+          path: dashboardPaths.attachmentSessions,
+          lazy: () =>
+            import("@/pages/attachment.tsx").then(({ AttachmentPage }) => ({
+              Component: AttachmentPage,
+            })),
         },
         {
           path: "debug",
-          element: <DebugPage />,
+          lazy: () =>
+            import("@/pages/debug.tsx").then(({ DebugPage }) => ({
+              Component: DebugPage,
+            })),
         },
         {
-          path: "mappings",
-          element: <MappingsPage />,
+          path: dashboardPaths.requestMappings,
+          lazy: () =>
+            import("@/pages/mappings.tsx").then(({ MappingsPage }) => ({
+              Component: MappingsPage,
+            })),
         },
         {
-          path: "dump",
-          element: <DumpPage />,
+          path: dashboardPaths.threadDumps,
+          lazy: () =>
+            import("@/pages/dump.tsx").then(({ DumpPage }) => ({
+              Component: DumpPage,
+            })),
         },
         {
-          path: "threads",
-          element: <ThreadsPage />,
+          path: dashboardPaths.schedulers,
+          lazy: () =>
+            import("@/pages/threads.tsx").then(({ ThreadsPage }) => ({
+              Component: ThreadsPage,
+            })),
         },
         {
-          path: "subscriber",
-          element: <SubscribePage />,
+          path: dashboardPaths.subscribers,
+          lazy: () =>
+            import("@/pages/subscriber.tsx").then(({ SubscribePage }) => ({
+              Component: SubscribePage,
+            })),
         },
         {
           path: "configuration",
-          element: <ConfigurationPage />,
+          lazy: () =>
+            import("@/pages/configuration.tsx").then(
+              ({ ConfigurationPage }) => ({
+                Component: ConfigurationPage,
+              }),
+            ),
         },
         {
           path: "bean-metadata",
-          element: <BeanMetadataPage />,
+          lazy: () =>
+            import("@/pages/bean-metadata.tsx").then(
+              ({ BeanMetadataPage }) => ({
+                Component: BeanMetadataPage,
+              }),
+            ),
         },
         {
           path: "codec-metadata",
-          element: <CodecMetadataPage />,
+          lazy: () =>
+            import("@/pages/codec-metadata.tsx").then(
+              ({ CodecMetadataPage }) => ({
+                Component: CodecMetadataPage,
+              }),
+            ),
         },
       ],
+    },
+    {
+      path: "*",
+      element: null,
+      errorElement: <RouteErrorPage />,
+      loader: () => {
+        throw new Response(null, { status: 404, statusText: "Not Found" });
+      },
     },
   ],
   { basename: import.meta.env.BASE_URL },
 );
 
 function App() {
-  return <RouterProvider router={router} />;
+  return <RouterProvider fallbackElement={<LoadingPanel />} router={router} />;
 }
 
 export default App;

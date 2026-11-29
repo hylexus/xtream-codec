@@ -1,299 +1,321 @@
 import {
-  Avatar,
   Button,
-  Card,
-  Drawer,
+  Chip,
   Dropdown,
-  Input,
   Label,
-  ScrollShadow,
+  NumberField,
   type Selection,
-  TextField,
-  useOverlayState,
+  Tooltip,
 } from "@heroui/react";
-import {
-  Dispatch,
-  FC,
-  SetStateAction,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
-import {
-  EventSourceMessage,
-  fetchEventSource,
-} from "@microsoft/fetch-event-source";
 import clsx from "clsx";
+import { ArrowDown, Bell, ChevronDown, Minus } from "lucide-react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 import {
-  LuChevronDownIcon,
-  LuDesktopIcon,
-  LuRobotIcon,
-  LuServerIcon,
-} from "@/components/icons.tsx";
-import { subtitle } from "@/components/primitives.ts";
-import { Event, EventType, Session } from "@/types";
-const SESSION_MAX_LENGTH = "100";
+  LinkMonitor,
+  MAX_LINK_MONITOR_ENTRIES,
+} from "@/hooks/use-link-monitor.ts";
+import { Event, EventType } from "@/types";
 
-interface MessageProps {
-  item: Event;
-  className?: string;
-}
+const limitFormatOptions = { useGrouping: false };
 
-const eventKeyDesc = (key: string): string => {
-  switch (key) {
-    case "messageId":
-      return "消息ID";
-    case "hexString":
-      return "报文";
-    case "eventTime":
-      return "时间";
-    default:
-      return key;
-  }
-};
-const Message: FC<MessageProps> = ({ item, className }) => {
-  const rowDisplay = useMemo(() => {
-    return [
-      EventType.AFTER_REQUEST_RECEIVED,
-      EventType.AFTER_SUB_REQUEST_MERGED,
-    ].includes(Number(item.type))
-      ? {
-          name: "C",
-          avatar: <LuServerIcon className="animate-pulse text-success" />,
-          bg: "bg-background-tertiary",
-        }
-      : {
-          name: "S",
-          avatar: <LuDesktopIcon className="animate-pulse text-accent" />,
-          bg: "bg-surface",
-        };
-  }, [item]);
-
-  return [
-    EventType.AFTER_SESSION_CREATED,
-    EventType.BEFORE_SESSION_CLOSED,
-  ].includes(Number(item.type)) ? (
-    <div className="flex gap-3">
-      <div className="w-12">
-        <Avatar>
-          <Avatar.Fallback>
-            <LuRobotIcon className="text-accent" />
-          </Avatar.Fallback>
-        </Avatar>
-      </div>
-      <Card className="w-full flex-grow-0">
-        <Card.Content className="text-center">
-          <p className="line-clamp-2 text-sm text-accent">{`Session${
-            Number(item.type) === EventType.BEFORE_SESSION_CLOSED
-              ? " closed"
-              : " opened"
-          } at: ${item.eventTime} remoteAddress: ${item.remoteAddress} reason: ${item.reason}`}</p>
-        </Card.Content>
-      </Card>
-      <div className="w-12" />
-    </div>
-  ) : (
-    <div className={clsx(className, "flex gap-3")}>
-      <div className="w-12">
-        {rowDisplay.name === "C" && (
-          <Avatar>
-            <Avatar.Fallback>{rowDisplay.avatar}</Avatar.Fallback>
-          </Avatar>
-        )}
-      </div>
-      <Card
-        className={clsx(
-          "w-full flex-grow-0 border border-border",
-          rowDisplay.bg,
-        )}
-      >
-        <Card.Content>
-          {Object.keys(item)
-            .filter((k) => ["messageId", "hexString", "eventTime"].includes(k))
-            .map((e, i) => {
-              const messageDesc = item["messageDesc"];
-              const messageDescText = messageDesc ? `(${messageDesc})` : "";
-
-              return (
-                <p
-                  key={i}
-                  style={{ wordBreak: "break-all" }}
-                >{`${eventKeyDesc(e)}: ${e === "messageId" ? "0x" + item[e as keyof Event].toString(16).padStart(4, "0") + messageDescText : item[e as keyof Event]}`}</p>
-              );
-            })}
-        </Card.Content>
-      </Card>
-      <div className="w-12">
-        {rowDisplay.name === "S" && (
-          <Avatar>
-            <Avatar.Fallback>{rowDisplay.avatar}</Avatar.Fallback>
-          </Avatar>
-        )}
-      </div>
-    </div>
-  );
+const statusLabels: Record<LinkMonitor["status"], string> = {
+  idle: "未开始",
+  connecting: "连接中",
+  listening: "监听中",
+  reconnecting: "重连中",
+  stopped: "已停止",
+  error: "连接失败",
 };
 
-export interface SessionMonitorProps {
-  row: Session | null;
-  isOpen: boolean;
-  setIsOpen: Dispatch<SetStateAction<boolean>>;
-}
-export const SessionMonitor: FC<SessionMonitorProps> = ({
-  row,
-  isOpen,
-  setIsOpen,
-}) => {
-  const [max, setMax] = useState(SESSION_MAX_LENGTH);
-  const [selected, setSelected] = useState<Selection>("all");
-  const [linkData, setLinkData] = useState<Event[]>([]);
-  const drawerState = useOverlayState({
-    isOpen,
-    onOpenChange: setIsOpen,
-  });
+const eventLabels: Record<number, string> = {
+  [EventType.AFTER_REQUEST_RECEIVED]: "收到请求",
+  [EventType.BEFORE_RESPONSE_SEND]: "发送响应",
+  [EventType.AFTER_SUB_REQUEST_MERGED]: "合并请求",
+  [EventType.BEFORE_COMMAND_SEND]: "指令下发",
+  [EventType.AFTER_SESSION_CREATED]: "会话创建",
+  [EventType.BEFORE_SESSION_CLOSED]: "会话关闭",
+};
+const eventOptions = Object.entries(eventLabels);
 
-  useEffect(() => {
-    if (!isOpen || !row?.terminalId) {
-      return;
-    }
-    const ctrl = new AbortController();
+const statusColors = {
+  idle: "default",
+  connecting: "accent",
+  listening: "success",
+  reconnecting: "warning",
+  stopped: "default",
+  error: "danger",
+} as const;
 
-    fetchEventSource(
-      `${import.meta.env.VITE_API_DASHBOARD_V1}event/link-data?terminalId=${row.terminalId}`,
-      {
-        method: "GET",
-        signal: ctrl.signal,
-        onmessage: (event: EventSourceMessage) => {
-          const data: any = JSON.parse(event.data);
-
-          data.type = event.event;
-          setLinkData((pre) => {
-            if (pre.length <= Number(max)) {
-              return pre.concat([data]);
-            } else {
-              return pre
-                .concat([data])
-                .filter((_e, i) => pre.length - i < Number(max));
-            }
-          });
-        },
-      },
-    ).then(() => {
-      // TODO
-    });
-
-    return () => {
-      ctrl.abort();
-    };
-  }, [isOpen, row?.terminalId, max]);
-
-  useEffect(() => {
-    setLinkData((pre) => {
-      if (pre.length <= Number(max)) {
-        return pre;
-      } else {
-        return pre.filter((_e, i) => i < Number(max));
-      }
-    });
-  }, [max]);
-  const listBottomRef = useRef<HTMLDivElement>(null);
-  const scrollToIndex = () => {
-    const listNode = listBottomRef.current;
-
-    listNode?.scrollIntoView({
-      behavior: "smooth",
-      block: "start",
-      inline: "center",
-    });
-  };
-  const eventList = [];
-
-  for (const key in EventType) {
-    if (!["-1", "ALL"].includes(key) && !isNaN(Number(key))) {
-      eventList.push({ key, name: key });
-    }
-  }
-  const filteredLinkData = useMemo(() => {
-    if (selected === "all") {
-      return linkData;
-    }
-    const keys = selected as Set<React.Key>;
-
-    if (keys.size === eventList.length) {
-      return linkData;
-    }
-
-    return linkData.filter((e) => keys.has(String(e.type))) || [];
-  }, [linkData, selected, eventList.length]);
-
-  useEffect(() => {
-    scrollToIndex();
-  }, [filteredLinkData, isOpen]);
+export function LinkMonitorButton({ monitor }: { monitor: LinkMonitor }) {
+  const status = statusLabels[monitor.status];
+  const unread = monitor.unread > 0 ? `，${monitor.unread} 条新事件` : "";
+  const label = `链路监控 · ${status}${unread}`;
 
   return (
-    <Drawer state={drawerState}>
-      <Drawer.Backdrop variant="blur">
-        <Drawer.Content placement="right">
-          <Drawer.Dialog className="w-1/2">
-            <Drawer.Header className="flex justify-between gap-1">
-              <div className={subtitle()}>terminalId: {row?.terminalId}</div>
-            </Drawer.Header>
-            <Drawer.Body>
-              <div className="flex items-center gap-4">
-                <TextField
-                  className="w-1/6 min-w-32"
-                  value={max}
-                  onChange={setMax}
-                >
-                  <Label>Max</Label>
-                  <Input type="number" />
-                </TextField>
-                <Dropdown>
-                  <Dropdown.Trigger className="hidden sm:flex">
-                    <Button variant="secondary">
-                      <span className="flex items-center gap-2">
-                        Event
-                        <LuChevronDownIcon className="text-small" />
-                      </span>
-                    </Button>
-                  </Dropdown.Trigger>
-                  <Dropdown.Popover>
-                    <Dropdown.Menu
-                      disallowEmptySelection
-                      aria-label="Event"
-                      selectedKeys={selected}
-                      selectionMode="multiple"
-                      onSelectionChange={setSelected}
-                    >
-                      {eventList.map((event) => (
-                        <Dropdown.Item
-                          key={event.key}
-                          className="capitalize"
-                          id={event.key}
-                          textValue={event.name}
-                        >
-                          {event.name}
-                        </Dropdown.Item>
-                      ))}
-                    </Dropdown.Menu>
-                  </Dropdown.Popover>
-                </Dropdown>
-              </div>
-              <ScrollShadow
-                hideScrollBar
-                className="mt-4 flex flex-col gap-4 px-1"
-              >
-                {filteredLinkData?.map((item: any, index: number) => (
-                  <Message key={index} className="message-card" item={item} />
-                ))}
-                <div ref={listBottomRef} />
-              </ScrollShadow>
-            </Drawer.Body>
-          </Drawer.Dialog>
-        </Drawer.Content>
-      </Drawer.Backdrop>
-    </Drawer>
+    <Tooltip>
+      <Button
+        isIconOnly
+        aria-controls="link-monitor-panel"
+        aria-expanded={monitor.expanded}
+        aria-label={label}
+        className="relative shrink-0"
+        id="link-monitor-trigger"
+        size="sm"
+        variant="ghost"
+        onPress={() => monitor.setExpanded(!monitor.expanded)}
+      >
+        <Bell
+          aria-hidden="true"
+          className={clsx(
+            "size-[1.125rem]",
+            monitor.connection ? "text-accent" : "text-muted",
+          )}
+          strokeWidth={1.75}
+        />
+        {monitor.unread > 0 ? (
+          <span
+            aria-hidden="true"
+            className="absolute top-0 right-0 min-w-3.5 rounded-full bg-accent px-0.5 text-center text-[9px] leading-3.5 font-medium text-accent-foreground tabular-nums"
+          >
+            {monitor.unread > 99 ? "99+" : monitor.unread}
+          </span>
+        ) : null}
+      </Button>
+      <Tooltip.Content>{label}</Tooltip.Content>
+    </Tooltip>
   );
-};
+}
+
+function MonitorEvent({ event }: { event: Event }) {
+  const incoming =
+    event.type === EventType.AFTER_REQUEST_RECEIVED ||
+    event.type === EventType.AFTER_SUB_REQUEST_MERGED;
+  const outgoing =
+    event.type === EventType.BEFORE_RESPONSE_SEND ||
+    event.type === EventType.BEFORE_COMMAND_SEND;
+  const payload = event.hexString ?? event.mergedHexString ?? event.command;
+
+  return (
+    <article className="rounded-xl border border-separator bg-surface px-3 py-2.5">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <Chip
+          color={incoming ? "success" : outgoing ? "accent" : "default"}
+          size="sm"
+          variant="soft"
+        >
+          {eventLabels[event.type] ?? `事件 ${event.type}`}
+        </Chip>
+        {typeof event.messageId === "number" ? (
+          <code className="text-xs text-foreground">
+            {`0x${event.messageId.toString(16).toUpperCase().padStart(4, "0")}`}
+          </code>
+        ) : null}
+        {event.messageDesc ? (
+          <span className="text-xs text-muted">{event.messageDesc}</span>
+        ) : null}
+      </div>
+      {payload ? (
+        <div className="mt-2 rounded-lg bg-background-secondary px-2 py-1.5">
+          <code className="block text-xs leading-relaxed wrap-anywhere">
+            {payload}
+          </code>
+        </div>
+      ) : null}
+      {event.remoteAddress || event.reason ? (
+        <p className="mt-2 text-xs wrap-anywhere text-muted">
+          {[event.remoteAddress, event.reason].filter(Boolean).join(" · ")}
+        </p>
+      ) : null}
+      {event.eventTime ? (
+        <p className="mt-1.5 text-xs text-muted tabular-nums">
+          {event.eventTime}
+        </p>
+      ) : null}
+    </article>
+  );
+}
+
+export function SessionMonitor({
+  monitor,
+  onMinimize,
+}: {
+  monitor: LinkMonitor;
+  onMinimize: () => void;
+}) {
+  const [selected, setSelected] = useState<Selection>("all");
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const { entries, expanded, following, terminalId } = monitor;
+  const visibleEntries = entries.filter(
+    ({ event }) => selected === "all" || selected.has(String(event.type)),
+  );
+
+  useLayoutEffect(() => {
+    if (expanded) titleRef.current?.focus({ preventScroll: true });
+  }, [expanded]);
+
+  useLayoutEffect(() => {
+    const scroll = scrollRef.current;
+
+    if (expanded && following && scroll) scroll.scrollTop = scroll.scrollHeight;
+  }, [entries, expanded, following, selected]);
+
+  return (
+    <aside
+      aria-labelledby="link-monitor-title"
+      className={clsx(
+        "h-full min-h-0 w-full shrink-0 flex-col bg-background text-foreground lg:w-[min(40vw,28rem)] lg:border-l lg:border-separator",
+        expanded ? "flex" : "hidden",
+      )}
+      id="link-monitor-panel"
+    >
+      <div className="shrink-0 border-b border-separator px-4 py-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2
+              ref={titleRef}
+              className="text-base font-semibold outline-none"
+              id="link-monitor-title"
+              tabIndex={-1}
+            >
+              链路监控
+            </h2>
+            {terminalId ? (
+              <Chip
+                color={statusColors[monitor.status]}
+                size="sm"
+                variant="soft"
+              >
+                {statusLabels[monitor.status]}
+              </Chip>
+            ) : null}
+          </div>
+          <Button
+            aria-label="最小化链路监控"
+            size="sm"
+            variant="ghost"
+            onPress={onMinimize}
+          >
+            <Minus aria-hidden="true" className="size-4" />
+            最小化
+          </Button>
+        </div>
+        {terminalId ? (
+          <div className="mt-1 flex items-baseline gap-2 text-xs text-muted">
+            <span className="shrink-0">终端</span>
+            <span className="font-mono wrap-anywhere text-foreground">
+              {terminalId}
+            </span>
+          </div>
+        ) : null}
+      </div>
+      {terminalId ? (
+        <>
+          <div className="flex shrink-0 flex-wrap items-end gap-2 border-b border-separator px-4 py-2">
+            <NumberField
+              className="shrink-0 flex-row items-center gap-2"
+              formatOptions={limitFormatOptions}
+              maxValue={MAX_LINK_MONITOR_ENTRIES}
+              minValue={1}
+              step={1}
+              value={monitor.limit}
+              variant="secondary"
+              onChange={monitor.setLimit}
+            >
+              <Label
+                className="text-xs whitespace-nowrap text-muted"
+                title={`范围 1 至 ${MAX_LINK_MONITOR_ENTRIES} 条`}
+              >
+                保留条数
+              </Label>
+              <NumberField.Group className="h-8 w-20 grid-cols-1">
+                <NumberField.Input className="h-full w-full py-0" />
+              </NumberField.Group>
+            </NumberField>
+            <Dropdown>
+              <Dropdown.Trigger>
+                <Button size="sm" variant="secondary">
+                  事件筛选
+                  <ChevronDown aria-hidden="true" className="size-3.5" />
+                </Button>
+              </Dropdown.Trigger>
+              <Dropdown.Popover>
+                <Dropdown.Menu
+                  disallowEmptySelection
+                  aria-label="事件筛选"
+                  selectedKeys={selected}
+                  selectionMode="multiple"
+                  onSelectionChange={setSelected}
+                >
+                  {eventOptions.map(([code, label]) => (
+                    <Dropdown.Item key={code} id={code} textValue={label}>
+                      {label}
+                      <Dropdown.ItemIndicator />
+                    </Dropdown.Item>
+                  ))}
+                </Dropdown.Menu>
+              </Dropdown.Popover>
+            </Dropdown>
+            <Button
+              className="ml-auto"
+              size="sm"
+              variant={monitor.connection ? "danger-soft" : "secondary"}
+              onPress={() => {
+                if (monitor.connection) monitor.stop();
+                else monitor.start(terminalId);
+              }}
+            >
+              {monitor.connection ? "停止监听" : "重新监听"}
+            </Button>
+          </div>
+          <div
+            ref={scrollRef}
+            aria-label="链路事件列表"
+            className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3"
+            role="region"
+            // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- 为滚动区域保留键盘焦点。
+            tabIndex={0}
+            onScroll={(event) => {
+              const { clientHeight, scrollHeight, scrollTop } =
+                event.currentTarget;
+
+              monitor.setFollowing(
+                scrollHeight - scrollTop - clientHeight < 24,
+              );
+            }}
+          >
+            {visibleEntries.map(({ sequence, event }) => (
+              <MonitorEvent key={`${terminalId}-${sequence}`} event={event} />
+            ))}
+            {visibleEntries.length === 0 ? (
+              <p className="py-8 text-center text-sm text-muted">
+                {entries.length > 0
+                  ? "暂无符合筛选条件的事件"
+                  : monitor.status === "listening"
+                    ? "等待终端事件…"
+                    : "暂无事件"}
+              </p>
+            ) : null}
+          </div>
+          {!following ? (
+            <div className="flex shrink-0 justify-center border-t border-separator py-2">
+              <Button
+                size="sm"
+                variant="secondary"
+                onPress={() => monitor.setFollowing(true)}
+              >
+                <ArrowDown aria-hidden="true" className="size-4" />
+                {monitor.unread > 0 ? `${monitor.unread} 条新事件` : "回到最新"}
+              </Button>
+            </div>
+          ) : null}
+        </>
+      ) : (
+        <p className="px-4 py-8 text-center text-sm text-muted">
+          在会话列表选择要监听的终端。
+        </p>
+      )}
+    </aside>
+  );
+}

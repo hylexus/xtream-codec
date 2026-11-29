@@ -62,7 +62,10 @@ public class DefaultJt808DashboardMetricsService implements Jt808DashboardMetric
         final Supplier<SimpleTypes.TimeSeries<SimpleMetricsVo>> supplier = () -> {
             final LocalDateTime now = LocalDateTime.now();
             final SimpleMetricsVo.ErrorMetrics errorMetrics = this.errorMetrics();
-            return new SimpleTypes.TimeSeries<>(now, new SimpleMetricsVo(metricsHolder, this.eventPublisher.subscriberCount(), this.simpleJvmThreadMetrics(), errorMetrics));
+            final ThreadMXBean threadBean = ManagementFactory.getThreadMXBean();
+            final ThreadInfo[] threadInfos = threadBean.getThreadInfo(threadBean.getAllThreadIds());
+            final SimpleTypes.SimpleJvmThreadMetrics threadMetrics = simpleJvmThreadMetrics(threadBean, threadInfos);
+            return new SimpleTypes.TimeSeries<>(now, new SimpleMetricsVo(metricsHolder, this.eventPublisher.subscriberCount(), threadMetrics, errorMetrics));
         };
 
         return Flux.just(supplier.get())
@@ -89,25 +92,32 @@ public class DefaultJt808DashboardMetricsService implements Jt808DashboardMetric
 
     private Flux<ServerSentEvent<Object>> threadDumpMetricsFlux() {
         final LocalDateTime now = LocalDateTime.now();
-        final ThreadInfo[] threadInfos = ManagementFactory.getThreadMXBean().dumpAllThreads(true, true);
+        final ThreadMXBean threadBean = ManagementFactory.getThreadMXBean();
+        final ThreadInfo[] threadInfos = threadBean.dumpAllThreads(true, true);
         return Flux.fromStream(Arrays.stream(threadInfos).map(it -> {
             final String groupName = this.detectThreadGroup(it);
             final ThreadDumpInfo dumpInfo = new ThreadDumpInfo(groupName, it);
             return ServerSentEvent.<Object>builder(SimpleTypes.TimeSeries.of(now, dumpInfo)).event("dumpInfo").build();
         })).concatWith(Mono.defer(() -> {
-            final SimpleTypes.SimpleJvmThreadMetrics simpleJvmThreadMetrics = this.simpleJvmThreadMetrics();
+            final SimpleTypes.SimpleJvmThreadMetrics simpleJvmThreadMetrics = simpleJvmThreadMetrics(threadBean, threadInfos);
             return Mono.just(ServerSentEvent.<Object>builder(SimpleTypes.TimeSeries.of(now, simpleJvmThreadMetrics)).event("stateInfo").build());
         }));
     }
 
-    private SimpleTypes.SimpleJvmThreadMetrics simpleJvmThreadMetrics() {
-        final ThreadMXBean threadBean = ManagementFactory.getThreadMXBean();
+    // 基于 Micrometer 的 JvmThreadMetrics#getThreadStateCount() 改为对同一快照分组计数，来源及许可见 THIRD-PARTY-SOURCE-NOTICES.txt。
+    private static SimpleTypes.SimpleJvmThreadMetrics simpleJvmThreadMetrics(ThreadMXBean threadBean, ThreadInfo[] threadInfos) {
+        final Thread.State[] threadStates = Thread.State.values();
+        final long[] counts = new long[threadStates.length];
+        for (final ThreadInfo threadInfo : threadInfos) {
+            if (threadInfo != null) {
+                counts[threadInfo.getThreadState().ordinal()]++;
+            }
+        }
 
         final Map<String, Long> states = new HashMap<>();
-        Arrays.stream(Thread.State.values()).forEach(state -> {
-            final long count = getThreadStateCount(threadBean, state);
-            states.put(state.name(), count);
-        });
+        for (final Thread.State state : threadStates) {
+            states.put(state.name(), counts[state.ordinal()]);
+        }
         return new SimpleTypes.SimpleJvmThreadMetrics(
                 threadBean.getPeakThreadCount(),
                 threadBean.getDaemonThreadCount(),
@@ -115,13 +125,6 @@ public class DefaultJt808DashboardMetricsService implements Jt808DashboardMetric
                 threadBean.getTotalStartedThreadCount(),
                 states
         );
-    }
-
-    // 此方法复制自 Micrometer 的 JvmThreadMetrics#getThreadStateCount()，来源及许可见 THIRD-PARTY-SOURCE-NOTICES.txt。
-    static long getThreadStateCount(ThreadMXBean threadBean, Thread.State state) {
-        return Arrays.stream(threadBean.getThreadInfo(threadBean.getAllThreadIds()))
-                .filter(threadInfo -> threadInfo != null && threadInfo.getThreadState() == state)
-                .count();
     }
 
     private String detectThreadGroup(ThreadInfo threadInfo) {

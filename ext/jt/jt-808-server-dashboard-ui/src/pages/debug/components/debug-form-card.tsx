@@ -1,6 +1,5 @@
 import {
   Button,
-  Card,
   Chip,
   Input,
   Label,
@@ -19,6 +18,10 @@ import {
 import { DebugNumberField } from "./debug-number-field";
 
 import { LuChevronDownIcon, LuResetIcon } from "@/components/icons.tsx";
+import {
+  DashboardCard,
+  DashboardCardBody,
+} from "@/components/ui/dashboard-card.tsx";
 import { JsonEditor } from "@/components/ui/json-editor.tsx";
 import { Segment } from "@/components/ui/segment.tsx";
 import { CodecDebugEntityOption, CodecDebugOptions } from "@/types";
@@ -86,8 +89,8 @@ export const DebugFormCard = ({
   onVersionChange,
 }: DebugFormCardProps) => {
   return (
-    <Card className="relative z-20 overflow-visible rounded-2xl border border-border/60 bg-background-secondary/50 shadow-[inset_0_1px_0_rgb(255_255_255/0.035)]">
-      <Card.Content className="p-4">
+    <DashboardCard className="z-20 h-auto! min-w-0 overflow-visible p-3 sm:p-4">
+      <DashboardCardBody flush>
         <div className="min-w-0 space-y-3">
           <div
             className={clsx(
@@ -391,7 +394,7 @@ export const DebugFormCard = ({
             </div>
           )}
         </div>
-      </Card.Content>
-    </Card>
+      </DashboardCardBody>
+    </DashboardCard>
   );
 };

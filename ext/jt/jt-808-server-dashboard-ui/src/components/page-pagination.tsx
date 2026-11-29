@@ -36,7 +36,7 @@ export const PagePagination: FC<PagePaginationProps> = ({
 
   return (
     <Pagination className="mx-auto w-full max-w-md justify-center" size="sm">
-      <Pagination.Content className="flex flex-wrap items-center justify-center gap-1">
+      <Pagination.Content className="flex w-full flex-wrap items-center justify-center gap-1">
         <Pagination.Item>
           <Pagination.Previous
             isDisabled={page <= 1}

@@ -17,6 +17,9 @@ export const dashboardMetricMd =
 export const dashboardValue =
   "text-2xl font-semibold tabular-nums tracking-tight text-foreground sm:text-3xl";
 
+export const dashboardMetricSuccess =
+  "text-[color:color-mix(in_oklab,var(--success)_70%,var(--foreground))] dark:text-success";
+
 export const dashboardValueSm =
   "text-lg font-semibold tabular-nums tracking-tight text-foreground sm:text-xl";
 

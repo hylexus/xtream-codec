@@ -1,17 +1,17 @@
-import { Button, Chip, Tooltip } from "@heroui/react";
-import { RefreshCw } from "lucide-react";
-import { FC, Key, useEffect, useMemo, useState } from "react";
+import { AlertDialog, Button, Chip, Tooltip } from "@heroui/react";
+import { RefreshCw, Unplug } from "lucide-react";
+import { FC, Key, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useOutletContext } from "react-router-dom";
 
 import { SessionFilters, SessionFilterValues } from "./filters.tsx";
-import { SessionMonitor } from "./monitor.tsx";
-import { SessionPaginationControls } from "./pagination-controls.tsx";
 import { SessionTime } from "./session-time.tsx";
 
 import { DataTable } from "@/components/ui/data-table.tsx";
 import { usePageList } from "@/hooks/use-page-list.ts";
+import { LinkMonitor } from "@/hooks/use-link-monitor.ts";
 import { Session, SessionType } from "@/types";
 import { request } from "@/utils/request.ts";
-import { LuEyeIcon, LuTrashIcon } from "@/components/icons.tsx";
+import { LuEyeIcon } from "@/components/icons.tsx";
 
 const ServerMap = {
   INSTRUCTION_SERVER: "808 服务",
@@ -19,13 +19,13 @@ const ServerMap = {
 };
 
 const TABLE_LABEL: Record<SessionType, string> = {
-  instruction: "指令服务在线会话",
-  attachment: "附件服务在线会话",
+  instruction: "指令会话列表",
+  attachment: "附件会话列表",
 };
 
 interface CellProps {
   handleMonitor: (session: Session) => void;
-  handleDel: (session: Session) => void;
+  handleDisconnect: (session: Session) => void;
   session: Session;
   columnKey: Key;
   receivedAt?: number;
@@ -33,7 +33,7 @@ interface CellProps {
 
 const SessionCell: FC<CellProps> = ({
   handleMonitor,
-  handleDel,
+  handleDisconnect,
   session,
   columnKey,
   receivedAt,
@@ -133,15 +133,15 @@ const SessionCell: FC<CellProps> = ({
           <Tooltip>
             <Button
               isIconOnly
-              aria-label="删除会话"
+              aria-label="断开会话"
               className="size-8 shrink-0 text-muted hover:bg-danger-soft hover:text-danger focus-visible:text-danger"
               size="sm"
               variant="ghost"
-              onPress={() => handleDel(session)}
+              onPress={() => handleDisconnect(session)}
             >
-              <LuTrashIcon />
+              <Unplug aria-hidden="true" />
             </Button>
-            <Tooltip.Content>删除会话</Tooltip.Content>
+            <Tooltip.Content>断开会话</Tooltip.Content>
           </Tooltip>
         </div>
       );
@@ -159,9 +159,16 @@ export interface SessionTableProps {
 }
 
 export const SessionTable: FC<SessionTableProps> = ({ type }) => {
+  const startMonitor = useOutletContext<LinkMonitor["start"]>();
   const [pageSize, setPageSize] = useState(10);
   const [searchInput, setSearchInput] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
+  const [disconnectTarget, setDisconnectTarget] = useState<Session>();
+  const [disconnecting, setDisconnecting] = useState(false);
+  const [disconnectError, setDisconnectError] = useState("");
+  const [disconnectSuccess, setDisconnectSuccess] = useState("");
+  const disconnectLock = useRef(false);
+  const disconnectDescriptionId = useId();
   const [filters, setFilters] = useState<SessionFilterValues>({
     protocolVersion: "",
     protocolType: "",
@@ -177,10 +184,16 @@ export const SessionTable: FC<SessionTableProps> = ({ type }) => {
 
     return params;
   }, [filters, searchTerm]);
-  const { setPage, page, pages, tableData, isLoading, isValidating, mutate } =
-    usePageList(`session/${type}-sessions`, pageSize, queryParams);
-  const [isOpen, setIsOpen] = useState(false);
-  const [selectedRow, setSelectedRow] = useState<Session | null>(null);
+  const {
+    setPage,
+    page,
+    pages,
+    tableData,
+    error,
+    isLoading,
+    isValidating,
+    mutate,
+  } = usePageList(`session/${type}-sessions`, pageSize, queryParams);
 
   useEffect(() => {
     const nextSearchTerm = searchInput.trim();
@@ -205,11 +218,6 @@ export const SessionTable: FC<SessionTableProps> = ({ type }) => {
     { key: "lastCommunicateTime", label: "最后通信", width: "9.5rem" },
     { key: "operation", label: "操作", width: "6.5rem" },
   ];
-
-  const handleMonitor = (item: Session) => {
-    setSelectedRow(item);
-    setIsOpen(true);
-  };
 
   const handleFilterChange = (
     key: keyof SessionFilterValues,
@@ -242,76 +250,110 @@ export const SessionTable: FC<SessionTableProps> = ({ type }) => {
     void mutate();
   };
 
-  const handlePageSizeChange = (nextSize: number) => {
-    setPageSize(nextSize);
-    setPage(1);
+  const openDisconnect = (session: Session) => {
+    setDisconnectError("");
+    setDisconnectSuccess("");
+    setDisconnectTarget(session);
   };
 
-  const handleDel = async (session: Session) => {
+  const confirmDisconnect = async () => {
+    if (!disconnectTarget || disconnectLock.current) return;
+    disconnectLock.current = true;
+    setDisconnecting(true);
+    setDisconnectError("");
+
     try {
       const res = await request<{ closed?: boolean }>({
-        path: `session/${type}-session/${session.id}`,
+        path: `session/${type}-session/${encodeURIComponent(disconnectTarget.id)}`,
         method: "DELETE",
       });
 
-      if (res.closed) {
-        await mutate();
+      if (res.closed !== true) {
+        setDisconnectError("服务端未能断开该会话，可以重试。");
+
+        return;
       }
     } catch {
-      /* 保持原状 */
+      setDisconnectError("断开请求失败，可以重试。");
+
+      return;
+    } finally {
+      disconnectLock.current = false;
+      setDisconnecting(false);
     }
+
+    setDisconnectTarget(undefined);
+    setDisconnectSuccess("会话已断开");
+    void mutate();
   };
 
   const items = tableData?.data ?? [];
-  const total = tableData?.total ?? 0;
-  const loading = isLoading && items.length === 0;
 
   return (
     <>
       <DataTable
-        fitAvailableHeight
         stickyHeader
+        actions={
+          <>
+            {disconnectSuccess ? (
+              <span className="text-xs font-medium text-success" role="status">
+                {disconnectSuccess}
+              </span>
+            ) : null}
+            <Button
+              aria-label="刷新会话列表"
+              className="h-8 shrink-0 gap-1.5 px-2.5 text-xs"
+              isPending={isValidating}
+              size="sm"
+              variant="secondary"
+              onPress={handleRefresh}
+            >
+              <RefreshCw
+                aria-hidden="true"
+                className={
+                  isValidating ? "motion-safe:animate-spin" : undefined
+                }
+              />
+              刷新
+            </Button>
+          </>
+        }
         ariaLabel={TABLE_LABEL[type]}
         columns={columns}
-        fixedLayoutMinWidth="69rem"
-        items={items}
-        loading={loading}
-        page={page}
-        pages={pages}
-        paginationControls={
-          <SessionPaginationControls
-            page={page}
-            pageSize={pageSize}
-            pages={pages}
-            onPageChange={setPage}
-            onPageSizeChange={handlePageSizeChange}
+        emptyMessage={
+          Object.keys(queryParams).length > 0 ? "没有匹配结果" : "暂无会话"
+        }
+        filters={
+          <SessionFilters
+            value={filters}
+            onChange={handleFilterChange}
+            onReset={handleFilterReset}
           />
         }
+        fixedLayoutMinWidth="69rem"
+        items={items}
+        loadFailure={
+          error
+            ? {
+                receivedAt: tableData?.receivedAt,
+                retrying: isValidating,
+                onRetry: () => void mutate(),
+              }
+            : undefined
+        }
+        loading={isLoading}
+        page={page}
+        pageSize={pageSize}
+        pages={pages}
         renderCell={(item, columnKey) => (
           <SessionCell
             columnKey={columnKey}
-            handleDel={handleDel}
-            handleMonitor={handleMonitor}
+            handleDisconnect={openDisconnect}
+            handleMonitor={(session) => startMonitor(session.terminalId)}
             receivedAt={tableData?.receivedAt}
             session={item}
           />
         )}
-        searchAction={
-          <Button
-            aria-label="刷新会话列表"
-            className="h-8 shrink-0 gap-1.5 px-2.5 text-xs"
-            isPending={isValidating}
-            size="sm"
-            variant="secondary"
-            onPress={handleRefresh}
-          >
-            <RefreshCw
-              aria-hidden="true"
-              className={isValidating ? "motion-safe:animate-spin" : undefined}
-            />
-            刷新
-          </Button>
-        }
         searchPlaceholder="终端号 / 会话 ID"
         searchValue={searchInput}
         tableRootProps={{
@@ -319,18 +361,73 @@ export const SessionTable: FC<SessionTableProps> = ({ type }) => {
           className:
             "[&_[data-slot=table-cell]]:py-1.5 [&_[data-slot=table-cell]:nth-child(2)]:pe-2 [&_[data-slot=table-column]:last-child]:text-center",
         }}
-        toolbar={
-          <SessionFilters
-            value={filters}
-            onChange={handleFilterChange}
-            onReset={handleFilterReset}
-          />
-        }
-        total={total}
+        total={tableData?.total}
         onPageChange={setPage}
+        onPageSizeChange={setPageSize}
         onSearchChange={setSearchInput}
       />
-      <SessionMonitor isOpen={isOpen} row={selectedRow} setIsOpen={setIsOpen} />
+      <AlertDialog.Backdrop
+        isKeyboardDismissDisabled={disconnecting}
+        isOpen={disconnectTarget != null}
+        onOpenChange={(open) => {
+          if (!open && !disconnectLock.current) setDisconnectTarget(undefined);
+        }}
+      >
+        <AlertDialog.Container size="sm">
+          <AlertDialog.Dialog
+            aria-describedby={disconnectDescriptionId}
+            role="alertdialog"
+          >
+            <AlertDialog.Header>
+              <AlertDialog.Icon />
+              <AlertDialog.Heading>断开会话</AlertDialog.Heading>
+            </AlertDialog.Header>
+            <AlertDialog.Body>
+              <dl
+                className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm"
+                id={disconnectDescriptionId}
+              >
+                <dt>终端号</dt>
+                <dd className="font-mono wrap-anywhere text-foreground">
+                  {disconnectTarget?.terminalId || "—"}
+                </dd>
+                <dt>会话 ID</dt>
+                <dd className="font-mono wrap-anywhere text-foreground">
+                  {disconnectTarget?.id}
+                </dd>
+              </dl>
+              {disconnectError ? (
+                <p className="mt-3 text-sm text-danger" role="alert">
+                  {disconnectError}
+                </p>
+              ) : null}
+            </AlertDialog.Body>
+            <AlertDialog.Footer>
+              {/* eslint-disable jsx-a11y/no-autofocus -- 断开确认框打开后优先聚焦取消。 */}
+              <Button
+                autoFocus
+                isDisabled={disconnecting}
+                variant="secondary"
+                onPress={() => setDisconnectTarget(undefined)}
+              >
+                取消
+              </Button>
+              {/* eslint-enable jsx-a11y/no-autofocus */}
+              <Button
+                isPending={disconnecting}
+                variant="danger"
+                onPress={confirmDisconnect}
+              >
+                {disconnecting
+                  ? "正在断开…"
+                  : disconnectError
+                    ? "重试断开"
+                    : "确认断开"}
+              </Button>
+            </AlertDialog.Footer>
+          </AlertDialog.Dialog>
+        </AlertDialog.Container>
+      </AlertDialog.Backdrop>
     </>
   );
 };

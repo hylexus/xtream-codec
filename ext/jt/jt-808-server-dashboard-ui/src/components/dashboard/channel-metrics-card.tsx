@@ -1,132 +1,171 @@
-import { Popover } from "@heroui/react";
+import { Chip, Popover } from "@heroui/react";
 import clsx from "clsx";
+import { ArrowUpRight, Paperclip, RadioTower } from "lucide-react";
 
-import {
-  CountNumber,
-  MsgMiniTable,
-} from "@/components/dashboard/dashboard-widgets.tsx";
-import {
-  DashboardCard,
-  DashboardCardBody,
-  DashboardCardHeader,
-} from "@/components/ui/dashboard-card.tsx";
+import { CHART_TCP, CHART_UDP } from "@/components/dashboard/chart-theme.ts";
+import { MsgMiniTable } from "@/components/dashboard/dashboard-widgets.tsx";
 import {
   dashboardLabel,
-  dashboardMetaSm,
-  dashboardMetricMd,
+  dashboardMetricSuccess,
+  dashboardValue,
 } from "@/components/ui/dashboard-typography.tsx";
-import { Metrics } from "@/types";
+import {
+  Metrics,
+  ServerInfo,
+  TcpServerProperties,
+  UdpServerProperties,
+} from "@/types";
 import {
   CHANNEL_METRIC_ROWS,
   channelShortLabel,
+  formatMetric,
   sliceForKey,
 } from "@/utils/dashboard-metrics.ts";
 
 type ChannelMetricCellProps = {
-  label: string;
-  protocolType: string;
-  current: number;
+  session: (typeof CHANNEL_METRIC_ROWS)[number]["session"];
+  transport?: TcpServerProperties | UdpServerProperties;
+  current?: number;
   max?: number;
-  requestTotal: number;
+  requestTotal?: number;
   requestDetails?: unknown;
 };
 
 function ChannelMetricCell({
-  label,
-  protocolType,
+  session,
+  transport,
   current,
   max,
   requestTotal,
   requestDetails,
 }: ChannelMetricCellProps) {
+  const { protocolType, serverKey } = session;
   const isTcp = protocolType === "TCP";
+  const isInstruction = serverKey === "instructionServer";
+  const color = isTcp ? CHART_TCP : CHART_UDP;
+  const valueColor = isTcp ? "text-accent" : dashboardMetricSuccess;
+  const Icon = isInstruction ? RadioTower : Paperclip;
+  const label = channelShortLabel(session);
 
   return (
-    <div className="rounded-xl border border-separator/70 bg-background-tertiary/35 px-4 py-3.5">
-      <div className="flex items-center gap-2">
+    <article
+      aria-label={label}
+      className="flex min-w-0 flex-col rounded-2xl border border-separator bg-surface px-3 py-3 sm:px-4"
+      style={{
+        backgroundImage: `radial-gradient(ellipse at top left, color-mix(in oklab, ${color} 10%, transparent), transparent 72%)`,
+      }}
+    >
+      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
         <span
-          aria-hidden
-          className={clsx(
-            "size-2 shrink-0 rounded-full",
-            isTcp ? "bg-accent" : "bg-muted-foreground/60",
-          )}
-        />
-        <span className={clsx(dashboardLabel, "truncate text-foreground")}>
-          {label}
+          aria-hidden="true"
+          className="grid size-6 shrink-0 place-items-center rounded-lg sm:size-8"
+          style={{
+            color,
+            backgroundColor: `color-mix(in oklab, ${color} 14%, transparent)`,
+          }}
+        >
+          <Icon className="size-3.5 sm:size-4" />
         </span>
+        <h3 className={dashboardLabel}>{isInstruction ? "指令" : "附件"}</h3>
+        <Chip
+          className="ml-auto px-1.5 font-mono text-[10px] font-semibold sm:px-2 sm:text-xs"
+          color={isTcp ? "accent" : "success"}
+          size="sm"
+          variant="soft"
+        >
+          {protocolType}
+        </Chip>
       </div>
-      <p className={clsx(dashboardMetricMd, "mt-2 leading-none")}>
-        <CountNumber end={current} />
-        <span className={clsx(dashboardMetaSm, "ml-1.5 font-normal")}>
-          会话
-        </span>
-      </p>
-      <div
-        className={clsx(
-          dashboardMetaSm,
-          "mt-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums",
-        )}
-      >
-        <span>峰 {max ?? "—"}</span>
-        <span aria-hidden className="text-separator">
-          ·
-        </span>
-        {requestTotal > 0 ? (
+      <div className="mt-2 flex flex-1 flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+        <p
+          className={clsx(
+            dashboardValue,
+            "min-w-0 wrap-anywhere leading-tight",
+          )}
+        >
+          <span className={current == null ? "text-muted" : valueColor}>
+            {formatMetric(current)}
+          </span>
+          <span className="ml-1 text-xs font-normal text-muted">会话</span>
+        </p>
+        {transport?.enabled === false ? (
+          <span className="text-xs text-muted">未启用</span>
+        ) : transport?.port != null ? (
+          <span
+            className="text-xs whitespace-nowrap text-muted"
+            title="配置端口"
+          >
+            端口 <span className="font-mono">{transport.port}</span>
+          </span>
+        ) : null}
+      </div>
+      <div className="mt-2 flex flex-col items-start gap-y-0.5 border-t border-separator pt-2 text-xs tabular-nums text-muted sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-2">
+        <span className="wrap-anywhere">峰值 {formatMetric(max)}</span>
+        {requestTotal != null && requestTotal > 0 ? (
           <Popover>
             <Popover.Trigger>
               <button
-                className="inline-flex items-center gap-0.5 font-semibold text-foreground underline-offset-2 hover:text-accent hover:underline"
+                aria-label={`${label} 请求明细，${formatMetric(requestTotal)} 条`}
+                className="inline-flex max-w-full items-center gap-0.5 rounded-sm font-medium text-foreground underline-offset-2 hover:text-accent hover:underline focus-visible:outline-2 focus-visible:outline-focus"
                 type="button"
               >
-                请求 <CountNumber end={requestTotal} />
+                <span className="min-w-0 wrap-anywhere">
+                  请求 {formatMetric(requestTotal)}
+                </span>
+                <ArrowUpRight
+                  aria-hidden="true"
+                  className="size-3 shrink-0 text-muted"
+                />
               </button>
             </Popover.Trigger>
-            <Popover.Content className="p-2">
-              <MsgMiniTable data={requestDetails} />
+            <Popover.Content className="w-[min(26rem,calc(100vw_-_1.5rem))] p-2">
+              <Popover.Dialog aria-label={`${label} 请求明细`} className="p-0">
+                <MsgMiniTable color={color} data={requestDetails} />
+              </Popover.Dialog>
             </Popover.Content>
           </Popover>
         ) : (
-          <span>请求 0</span>
+          <span className="wrap-anywhere">
+            请求 {formatMetric(requestTotal)}
+          </span>
         )}
       </div>
-    </div>
+    </article>
   );
 }
 
-/** 四通道数量概览：单行网格，适合放在 KPI 下方 */
-export function ChannelMetricsCard({ metrics }: { metrics: Metrics }) {
+export function ChannelMetricsCard({
+  config,
+  metrics,
+}: {
+  config: ServerInfo["jt808ServerConfig"];
+  metrics: Metrics;
+}) {
   return (
-    <DashboardCard className="h-auto">
-      <DashboardCardHeader
-        actions={
-          <span className={clsx(dashboardMetaSm, "hidden sm:inline")}>
-            点击请求数可查看消息明细
-          </span>
-        }
-        className="py-2.5"
-        subtitle="各通道会话与请求累计"
-        title="通道指标"
-      />
-      <DashboardCardBody className="px-5 pb-4 pt-0">
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-          {CHANNEL_METRIC_ROWS.map(({ session, request }) => {
-            const sessionSlice = sliceForKey(metrics, session.key);
-            const requestSlice = sliceForKey(metrics, request.key);
+    <section aria-labelledby="overview-channels">
+      <h2 className="mb-2 px-1 text-sm font-semibold" id="overview-channels">
+        通道指标
+      </h2>
+      <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4 xl:gap-4">
+        {CHANNEL_METRIC_ROWS.map(({ session, request }) => {
+          const sessionSlice = sliceForKey(metrics, session.key);
+          const requestSlice = sliceForKey(metrics, request.key);
+          const transport =
+            session.protocolType === "TCP" ? "tcpServer" : "udpServer";
 
-            return (
-              <ChannelMetricCell
-                key={session.key}
-                current={sessionSlice.current ?? 0}
-                label={channelShortLabel(session)}
-                max={sessionSlice.max}
-                protocolType={session.protocolType}
-                requestDetails={requestSlice.details}
-                requestTotal={requestSlice.total ?? 0}
-              />
-            );
-          })}
-        </div>
-      </DashboardCardBody>
-    </DashboardCard>
+          return (
+            <ChannelMetricCell
+              key={session.key}
+              current={sessionSlice.current}
+              max={sessionSlice.max}
+              requestDetails={requestSlice.details}
+              requestTotal={requestSlice.total}
+              session={session}
+              transport={config?.[session.serverKey]?.[transport]}
+            />
+          );
+        })}
+      </div>
+    </section>
   );
 }

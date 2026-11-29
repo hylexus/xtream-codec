@@ -70,6 +70,9 @@ jt808-server:
       # 将 `base-path` 开头的 404 请求转发到 `index.html`
       # 如果不开启这个配置，刷新 dashboard 页面时会出现404(也就是说只能刷新 `base-path` 根路由，其他子路由刷新会是 404)
       forward-not-found-to-index: true
+      # 调试示例启用首页活动热力图。
+      metrics-heatmap:
+        enabled: true
   ## 指令服务器
   instruction-server:
     # TCP 服务配置(指令服务器)

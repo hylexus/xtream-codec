@@ -19,7 +19,10 @@
     --dashboard-series-4: #f31260;
     --chart-grid: color-mix(in oklab, var(--border) 85%, transparent);
     --chart-primary: var(--dashboard-series-1);
-    --chart-secondary: var(--dashboard-series-2);
+    --chart-secondary: #128142;
+    --overview-thread-live: #6546ce;
+    --overview-thread-daemon: #0e7487;
+    --overview-requests: #9a5b14;
     --chart-area-primary: color-mix(in oklab, var(--dashboard-series-1) 22%, transparent);
     --chart-area-secondary: color-mix(in oklab, var(--dashboard-series-2) 18%, transparent);
   }
@@ -34,6 +37,9 @@
     --chart-grid: color-mix(in oklab, var(--border) 70%, transparent);
     --chart-primary: var(--dashboard-series-1);
     --chart-secondary: var(--dashboard-series-2);
+    --overview-thread-live: #aa92ff;
+    --overview-thread-daemon: #53c8db;
+    --overview-requests: #fbbf69;
     --chart-area-primary: color-mix(in oklab, var(--dashboard-series-1) 28%, transparent);
     --chart-area-secondary: color-mix(in oklab, var(--dashboard-series-2) 22%, transparent);
   }
