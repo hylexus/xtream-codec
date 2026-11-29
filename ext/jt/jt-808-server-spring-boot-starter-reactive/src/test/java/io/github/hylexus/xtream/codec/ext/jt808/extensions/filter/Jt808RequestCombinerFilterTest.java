@@ -33,6 +33,8 @@ import io.github.hylexus.xtream.codec.server.reactive.spec.XtreamSession;
 import io.github.hylexus.xtream.codec.server.reactive.spec.impl.DefaultXtreamExchange;
 import io.netty.buffer.ByteBufAllocator;
 import io.netty.buffer.Unpooled;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import reactor.core.publisher.Mono;
@@ -45,13 +47,14 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 
+@NullMarked
 class Jt808RequestCombinerFilterTest {
 
     @ParameterizedTest
     @EnumSource(DownstreamResult.class)
     void shouldKeepFirstPackageFlowIdAndReleaseMergedBody(DownstreamResult result) {
         final var combiner = new DefaultJt808RequestCombiner(ByteBufAllocator.DEFAULT, 32, Duration.ofMinutes(1));
-        final var observed = new AtomicReference<Jt808Request>();
+        final var observed = new AtomicReference<@Nullable Jt808Request>();
         final var failure = new IllegalStateException("测试处理失败");
         final var filter = new Jt808RequestCombinerFilter(combiner, new Jt808RequestLifecycleListener() {
             @Override
