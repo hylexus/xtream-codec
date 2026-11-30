@@ -148,10 +148,13 @@ public class BuiltinJt808DashboardConfiguration {
     @Bean
     BuiltinJt808DashboardCommonController builtinJt808DashboardCommonController(
             XtreamJt808ServerProperties serverProperties,
+            XtreamJt808ServerDashboardProperties dashboardProperties,
             Jt808DashboardMappingService dashboardMappingService,
             ObjectProvider<Jt808DashboardHeatmapSampler> heatmapSampler) {
-        return new BuiltinJt808DashboardCommonController(serverProperties, dashboardMappingService,
-                heatmapSampler.getIfAvailable() != null);
+        return new BuiltinJt808DashboardCommonController(
+                serverProperties, dashboardProperties, dashboardMappingService,
+                heatmapSampler.getIfAvailable() != null
+        );
     }
 
     @Bean

@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Chip } from "@heroui/react";
 import clsx from "clsx";
 
@@ -33,13 +34,14 @@ const ByteBitsPanel = ({
   range: string;
   values: number[];
 }) => {
+  const { t } = useTranslation();
   const totalBits = values.length * 8;
 
   return (
     <aside className="rounded-xl border border-border/60 bg-background-secondary/45 p-3">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <div className="text-sm font-semibold">Bit 预览</div>
+          <div className="text-sm font-semibold">{t("debug.bitsPreview")}</div>
           <div className="mt-0.5 font-mono text-xs text-muted">{range}</div>
         </div>
         {values.length > 0 && values.length <= 4 ? (
@@ -50,7 +52,7 @@ const ByteBitsPanel = ({
       </div>
       {values.length === 0 || values.length > 4 ? (
         <div className="mt-3 rounded-lg border border-dashed border-border/70 bg-background px-2.5 py-2 text-xs text-muted">
-          选择 1-4 字节查看 bit 位图
+          {t("debug.selectBits")}
         </div>
       ) : (
         <div className="mt-3 space-y-2 rounded-lg border border-border/60 bg-background px-2.5 py-2">
@@ -88,7 +90,10 @@ const ByteBitsPanel = ({
                                 ? "border-accent/25 bg-accent/15 text-foreground"
                                 : "border-border/60 bg-background-secondary/70 text-muted",
                             )}
-                            title={`bit ${globalBitIndex} = ${bit}`}
+                            title={t("debug.bitValue", {
+                              index: globalBitIndex,
+                              value: bit,
+                            })}
                           >
                             {bit}
                           </span>
@@ -118,6 +123,7 @@ export const BytePreviewPanel = ({
   bytes: Array<{ index: number; byte: string }>;
   range: string;
 }) => {
+  const { t } = useTranslation();
   const values = toByteValues(bytes);
   const hex = bytes.map(({ byte }) => byte).join(" ");
   const binary = values
@@ -146,7 +152,9 @@ export const BytePreviewPanel = ({
       </div>
       <aside className="mb-3 break-inside-avoid rounded-xl border border-border/60 bg-background-secondary/45 p-3">
         <div>
-          <div className="text-sm font-semibold">编码预览</div>
+          <div className="text-sm font-semibold">
+            {t("debug.encodingPreview")}
+          </div>
           <div className="mt-0.5 font-mono text-xs text-muted">{range}</div>
         </div>
         <div className="mt-3 space-y-1.5">
@@ -158,7 +166,9 @@ export const BytePreviewPanel = ({
       <aside className="mb-3 break-inside-avoid rounded-xl border border-border/60 bg-background-secondary/45 p-3">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <div className="text-sm font-semibold">数值预览</div>
+            <div className="text-sm font-semibold">
+              {t("debug.numericPreview")}
+            </div>
             <div className="mt-0.5 font-mono text-xs text-muted">{range}</div>
           </div>
           <Chip color="default" size="sm" variant="tertiary">

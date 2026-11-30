@@ -22,7 +22,7 @@ export function FilterOptionGroup({
   compact,
 }: FilterOptionGroupProps) {
   return (
-    <div className="flex min-w-0 max-w-full items-center gap-2 overflow-x-auto">
+    <div className="flex min-w-0 max-w-full items-center gap-1.5 overflow-x-auto">
       <span className="shrink-0 text-xs text-muted">{label}</span>
       <Segment
         aria-label={label}

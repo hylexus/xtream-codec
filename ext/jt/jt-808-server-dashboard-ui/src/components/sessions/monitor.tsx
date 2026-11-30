@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import {
   Button,
   Chip,
@@ -6,6 +7,7 @@ import {
   NumberField,
   type Selection,
   Tooltip,
+  useLocale,
 } from "@heroui/react";
 import clsx from "clsx";
 import { ArrowDown, Bell, ChevronDown, Minus } from "lucide-react";
@@ -15,26 +17,27 @@ import {
   LinkMonitor,
   MAX_LINK_MONITOR_ENTRIES,
 } from "@/hooks/use-link-monitor.ts";
+import { formatNumber, formatServerTime } from "@/i18n/format.ts";
 import { Event, EventType } from "@/types";
 
 const limitFormatOptions = { useGrouping: false };
 
 const statusLabels: Record<LinkMonitor["status"], string> = {
-  idle: "未开始",
-  connecting: "连接中",
-  listening: "监听中",
-  reconnecting: "重连中",
-  stopped: "已停止",
-  error: "连接失败",
+  idle: "monitor.idle",
+  connecting: "stream.connecting",
+  listening: "monitor.listening",
+  reconnecting: "monitor.reconnecting",
+  stopped: "monitor.stopped",
+  error: "monitor.connectionFailed",
 };
 
 const eventLabels: Record<number, string> = {
-  [EventType.AFTER_REQUEST_RECEIVED]: "收到请求",
-  [EventType.BEFORE_RESPONSE_SEND]: "发送响应",
-  [EventType.AFTER_SUB_REQUEST_MERGED]: "合并请求",
-  [EventType.BEFORE_COMMAND_SEND]: "指令下发",
-  [EventType.AFTER_SESSION_CREATED]: "会话创建",
-  [EventType.BEFORE_SESSION_CLOSED]: "会话关闭",
+  [EventType.AFTER_REQUEST_RECEIVED]: "monitor.requestReceived",
+  [EventType.BEFORE_RESPONSE_SEND]: "monitor.responseSent",
+  [EventType.AFTER_SUB_REQUEST_MERGED]: "monitor.requestMerged",
+  [EventType.BEFORE_COMMAND_SEND]: "monitor.commandSent",
+  [EventType.AFTER_SESSION_CREATED]: "monitor.sessionCreated",
+  [EventType.BEFORE_SESSION_CLOSED]: "monitor.sessionClosed",
 };
 const eventOptions = Object.entries(eventLabels);
 
@@ -48,9 +51,19 @@ const statusColors = {
 } as const;
 
 export function LinkMonitorButton({ monitor }: { monitor: LinkMonitor }) {
-  const status = statusLabels[monitor.status];
-  const unread = monitor.unread > 0 ? `，${monitor.unread} 条新事件` : "";
-  const label = `链路监控 · ${status}${unread}`;
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  const status = t(statusLabels[monitor.status]);
+  const unread =
+    monitor.unread > 0
+      ? t("monitor.unread", {
+          count: monitor.unread,
+          value: formatNumber(locale, monitor.unread),
+        })
+      : "";
+  const label = [t("monitor.statusLabel", { status }), unread]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
     <Tooltip>
@@ -88,6 +101,9 @@ export function LinkMonitorButton({ monitor }: { monitor: LinkMonitor }) {
 }
 
 function MonitorEvent({ event }: { event: Event }) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  const label = eventLabels[event.type];
   const incoming =
     event.type === EventType.AFTER_REQUEST_RECEIVED ||
     event.type === EventType.AFTER_SUB_REQUEST_MERGED;
@@ -104,7 +120,7 @@ function MonitorEvent({ event }: { event: Event }) {
           size="sm"
           variant="soft"
         >
-          {eventLabels[event.type] ?? `事件 ${event.type}`}
+          {label ? t(label) : t("monitor.unknownEvent", { type: event.type })}
         </Chip>
         {typeof event.messageId === "number" ? (
           <code className="text-xs text-foreground">
@@ -129,7 +145,7 @@ function MonitorEvent({ event }: { event: Event }) {
       ) : null}
       {event.eventTime ? (
         <p className="mt-1.5 text-xs text-muted tabular-nums">
-          {event.eventTime}
+          {formatServerTime(locale, event.eventTime)}
         </p>
       ) : null}
     </article>
@@ -143,6 +159,8 @@ export function SessionMonitor({
   monitor: LinkMonitor;
   onMinimize: () => void;
 }) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
   const [selected, setSelected] = useState<Selection>("all");
   const titleRef = useRef<HTMLHeadingElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -179,7 +197,7 @@ export function SessionMonitor({
               id="link-monitor-title"
               tabIndex={-1}
             >
-              链路监控
+              {t("monitor.title")}
             </h2>
             {terminalId ? (
               <Chip
@@ -187,23 +205,23 @@ export function SessionMonitor({
                 size="sm"
                 variant="soft"
               >
-                {statusLabels[monitor.status]}
+                {t(statusLabels[monitor.status])}
               </Chip>
             ) : null}
           </div>
           <Button
-            aria-label="最小化链路监控"
+            aria-label={t("monitor.minimizeLabel")}
             size="sm"
             variant="ghost"
             onPress={onMinimize}
           >
             <Minus aria-hidden="true" className="size-4" />
-            最小化
+            {t("common.minimize")}
           </Button>
         </div>
         {terminalId ? (
           <div className="mt-1 flex items-baseline gap-2 text-xs text-muted">
-            <span className="shrink-0">终端</span>
+            <span className="shrink-0">{t("common.terminal")}</span>
             <span className="font-mono wrap-anywhere text-foreground">
               {terminalId}
             </span>
@@ -225,9 +243,11 @@ export function SessionMonitor({
             >
               <Label
                 className="text-xs whitespace-nowrap text-muted"
-                title={`范围 1 至 ${MAX_LINK_MONITOR_ENTRIES} 条`}
+                title={t("monitor.limitRange", {
+                  max: MAX_LINK_MONITOR_ENTRIES,
+                })}
               >
-                保留条数
+                {t("monitor.limit")}
               </Label>
               <NumberField.Group className="h-8 w-20 grid-cols-1">
                 <NumberField.Input className="h-full w-full py-0" />
@@ -236,21 +256,21 @@ export function SessionMonitor({
             <Dropdown>
               <Dropdown.Trigger>
                 <Button size="sm" variant="secondary">
-                  事件筛选
+                  {t("monitor.filter")}
                   <ChevronDown aria-hidden="true" className="size-3.5" />
                 </Button>
               </Dropdown.Trigger>
               <Dropdown.Popover>
                 <Dropdown.Menu
                   disallowEmptySelection
-                  aria-label="事件筛选"
+                  aria-label={t("monitor.filter")}
                   selectedKeys={selected}
                   selectionMode="multiple"
                   onSelectionChange={setSelected}
                 >
                   {eventOptions.map(([code, label]) => (
-                    <Dropdown.Item key={code} id={code} textValue={label}>
-                      {label}
+                    <Dropdown.Item key={code} id={code} textValue={t(label)}>
+                      {t(label)}
                       <Dropdown.ItemIndicator />
                     </Dropdown.Item>
                   ))}
@@ -266,12 +286,12 @@ export function SessionMonitor({
                 else monitor.start(terminalId);
               }}
             >
-              {monitor.connection ? "停止监听" : "重新监听"}
+              {monitor.connection ? t("monitor.stop") : t("monitor.restart")}
             </Button>
           </div>
           <div
             ref={scrollRef}
-            aria-label="链路事件列表"
+            aria-label={t("monitor.events")}
             className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3"
             role="region"
             // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- 为滚动区域保留键盘焦点。
@@ -291,10 +311,10 @@ export function SessionMonitor({
             {visibleEntries.length === 0 ? (
               <p className="py-8 text-center text-sm text-muted">
                 {entries.length > 0
-                  ? "暂无符合筛选条件的事件"
+                  ? t("monitor.noMatchingEvents")
                   : monitor.status === "listening"
-                    ? "等待终端事件…"
-                    : "暂无事件"}
+                    ? t("monitor.waiting")
+                    : t("monitor.noEvents")}
               </p>
             ) : null}
           </div>
@@ -306,14 +326,19 @@ export function SessionMonitor({
                 onPress={() => monitor.setFollowing(true)}
               >
                 <ArrowDown aria-hidden="true" className="size-4" />
-                {monitor.unread > 0 ? `${monitor.unread} 条新事件` : "回到最新"}
+                {monitor.unread > 0
+                  ? t("monitor.unread", {
+                      count: monitor.unread,
+                      value: formatNumber(locale, monitor.unread),
+                    })
+                  : t("monitor.backToLatest")}
               </Button>
             </div>
           ) : null}
         </>
       ) : (
         <p className="px-4 py-8 text-center text-sm text-muted">
-          在会话列表选择要监听的终端。
+          {t("monitor.selectTerminal")}
         </p>
       )}
     </aside>

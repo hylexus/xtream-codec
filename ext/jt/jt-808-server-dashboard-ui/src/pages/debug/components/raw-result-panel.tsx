@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Chip } from "@heroui/react";
 
 import { stripTraceDetails } from "../debug-utils";
@@ -12,14 +13,16 @@ export const RawResultPanel = ({
   trace?: CodecTraceView;
   result?: unknown;
 }) => {
+  const { t } = useTranslation();
+
   return (
     <section className="overflow-hidden rounded-2xl border border-border/60 bg-background-secondary/50">
       <details>
         <summary className="cursor-pointer list-none border-b border-border/60 px-4 py-3 text-sm font-semibold marker:text-muted">
-          原始返回
+          {t("debug.rawResult")}
           {trace ? (
             <Chip className="ml-2" color="default" size="sm" variant="tertiary">
-              trace 明细已折叠
+              {t("debug.traceCollapsed")}
             </Chip>
           ) : null}
         </summary>

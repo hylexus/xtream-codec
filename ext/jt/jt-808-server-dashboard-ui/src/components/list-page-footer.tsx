@@ -1,5 +1,9 @@
+import { useLocale } from "@heroui/react";
+import { useTranslation } from "react-i18next";
+
 import { PagePagination } from "@/components/page-pagination.tsx";
 import { PagePaginationControls } from "@/components/page-pagination-controls.tsx";
+import { formatNumber } from "@/i18n/format.ts";
 
 type ListPageFooterProps = {
   total?: number;
@@ -18,10 +22,18 @@ export function ListPageFooter({
   onPageChange,
   onPageSizeChange,
 }: ListPageFooterProps) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+
   return (
     <div className="grid w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-2 @4xl/footer:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
       <p className="col-start-1 row-start-1 text-sm whitespace-nowrap text-muted">
-        {total == null ? null : `共 ${total} 条`}
+        {total == null
+          ? null
+          : t("pagination.total", {
+              count: total,
+              value: formatNumber(locale, total),
+            })}
       </p>
       {pages > 0 ? (
         <div className="col-span-full row-start-2 @4xl/footer:col-span-1 @4xl/footer:col-start-2 @4xl/footer:row-start-1">

@@ -32,6 +32,12 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (
+            /\/node_modules\/(i18next|react-i18next)\//.test(id) ||
+            /\/src\/i18n\/locales\/[^/]+\.json$/.test(id)
+          ) {
+            return "i18n";
+          }
+          if (
             /\/node_modules\/(react|react-dom|react-router|react-router-dom)\//.test(
               id,
             )

@@ -1,4 +1,5 @@
-import { Chip } from "@heroui/react";
+import { useTranslation } from "react-i18next";
+import { Chip, useLocale } from "@heroui/react";
 import { ArrowUpRight } from "lucide-react";
 import { ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -10,6 +11,7 @@ import {
   dashboardSectionTitle,
   dashboardValue,
 } from "@/components/ui/dashboard-typography.tsx";
+import { formatServerTime, parseServerTime } from "@/i18n/format.ts";
 import { ServerInfo } from "@/types";
 
 function EnvironmentGroup({
@@ -28,15 +30,13 @@ function EnvironmentGroup({
 }
 
 export function ServerInfoSection({ config }: { config: ServerInfo }) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
   const { dependencies, java, os } = config;
   const publisherType = config.jt808ServerConfig?.eventPublisher?.publisherType;
   const startupTime = config.serverStartupTime ?? "";
   // 接口的墙钟时间使用 GMT+8，带时区的 ISO 时间按原值解析。
-  const startedAt = Date.parse(
-    startupTime.includes(" ")
-      ? `${startupTime.replace(" ", "T")}+08:00`
-      : startupTime,
-  );
+  const startedAt = parseServerTime(startupTime);
   const hasStartupTime = Number.isFinite(startedAt);
   const osDetails = [os?.arch, os?.version].filter(Boolean).join(" ");
   const components = [
@@ -66,26 +66,27 @@ export function ServerInfoSection({ config }: { config: ServerInfo }) {
     <section aria-labelledby="dashboard-runtime" className="@container min-w-0">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1">
         <h2 className={dashboardSectionTitle} id="dashboard-runtime">
-          运行环境
+          {t("dashboard.runtime")}
         </h2>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           {publisherType ? (
             <Chip color="default" size="sm" variant="soft">
-              事件发布 <span className="ml-1 font-mono">{publisherType}</span>
+              {t("dashboard.eventPublishing")}{" "}
+              <span className="ml-1 font-mono">{publisherType}</span>
             </Chip>
           ) : null}
           <Link
             className="inline-flex items-center gap-0.5 rounded-sm text-xs font-medium whitespace-nowrap text-muted hover:text-accent focus-visible:outline-2 focus-visible:outline-focus"
             to="/configuration"
           >
-            查看配置
+            {t("dashboard.viewConfig")}
             <ArrowUpRight aria-hidden="true" className="size-3" />
           </Link>
         </div>
       </div>
       <DashboardCard className="h-auto px-4 sm:px-5">
         <div className="grid divide-y divide-separator @min-[45rem]:grid-cols-[1.12fr_0.88fr_1.2fr] @min-[45rem]:divide-x @min-[45rem]:divide-y-0">
-          <EnvironmentGroup title="主机与运行">
+          <EnvironmentGroup title={t("dashboard.host")}>
             <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
               <p className={dashboardValue}>
                 {hasStartupTime ? (
@@ -111,9 +112,10 @@ export function ServerInfoSection({ config }: { config: ServerInfo }) {
               >
                 {hasStartupTime ? (
                   <p className="min-w-0 wrap-anywhere">
-                    启动于{" "}
                     <time dateTime={new Date(startedAt).toISOString()}>
-                      {startupTime}
+                      {t("dashboard.startedAt", {
+                        time: formatServerTime(locale, startupTime),
+                      })}
                     </time>
                   </p>
                 ) : null}
@@ -143,7 +145,7 @@ export function ServerInfoSection({ config }: { config: ServerInfo }) {
               </p>
             ) : null}
           </EnvironmentGroup>
-          <EnvironmentGroup title="组件版本">
+          <EnvironmentGroup title={t("dashboard.componentVersions")}>
             <dl className="grid gap-x-3 gap-y-2 sm:grid-cols-2">
               {components.map(({ label, version, color }) => (
                 <div

@@ -1,4 +1,5 @@
-import { Button, Card, Tooltip } from "@heroui/react";
+import { useTranslation } from "react-i18next";
+import { Button, Card, Tooltip, useLocale } from "@heroui/react";
 import { RefreshCw } from "lucide-react";
 import { type KeyboardEvent, useRef, useState } from "react";
 import useSWR from "swr";
@@ -8,7 +9,13 @@ import {
   DashboardCard,
   DashboardCardBody,
 } from "@/components/ui/dashboard-card.tsx";
-import { formatMetric } from "@/utils/dashboard-metrics.ts";
+import {
+  formatDateTime,
+  formatNumber,
+  formatServerTime,
+  parseServerTime,
+  SERVER_TIME_ZONE,
+} from "@/i18n/format.ts";
 import { request } from "@/utils/request.ts";
 
 type Bucket = {
@@ -27,12 +34,12 @@ type Snapshot = {
 
 const METRICS = {
   requestCount: {
-    label: "请求数",
+    label: "dashboard.requests",
     partial: "requestPartial",
     color: THREAD_LIVE_COLOR,
   },
   peakOnlineSessions: {
-    label: "在线会话峰值",
+    label: "heatmap.sessionPeak",
     partial: "sessionPartial",
     color: "var(--chart-primary)",
   },
@@ -44,6 +51,7 @@ const HOURS = Array.from({ length: 24 }, (_, hour) =>
 const COLOR_LEVELS = [0, 25, 47, 70, 92];
 
 export function DashboardHeatmaps() {
+  const { t } = useTranslation();
   const { data, error, isValidating, mutate } = useSWR(
     "metrics/heatmap",
     (path) => request<Snapshot>({ path, method: "GET" }),
@@ -62,14 +70,14 @@ export function DashboardHeatmaps() {
       <div className="mb-2 flex items-center justify-between gap-2 px-1">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
           <h2 className="text-sm font-semibold" id="dashboard-heatmaps">
-            活动热力图
+            {t("heatmap.title")}
           </h2>
-          <p className="text-xs text-muted">近 7 天 · UTC+08:00</p>
+          <p className="text-xs text-muted">{t("heatmap.period")}</p>
         </div>
         <Tooltip>
           <Button
             isIconOnly
-            aria-label="刷新热力图"
+            aria-label={t("heatmap.refresh")}
             isPending={isValidating}
             size="sm"
             variant="ghost"
@@ -80,7 +88,7 @@ export function DashboardHeatmaps() {
               className={isValidating ? "motion-safe:animate-spin" : undefined}
             />
           </Button>
-          <Tooltip.Content>刷新热力图</Tooltip.Content>
+          <Tooltip.Content>{t("heatmap.refresh")}</Tooltip.Content>
         </Tooltip>
       </div>
       {data ? (
@@ -101,9 +109,9 @@ export function DashboardHeatmaps() {
         <p className="px-1 py-2 text-sm text-muted" role="status">
           {error
             ? data
-              ? "刷新失败，当前显示上次数据"
-              : "暂时无法加载热力图"
-            : "正在读取历史指标…"}
+              ? t("heatmap.refreshFailed")
+              : t("heatmap.loadFailed")
+            : t("heatmap.loading")}
         </p>
       ) : null}
     </section>
@@ -117,11 +125,14 @@ function HeatmapGrid({
   metric: keyof typeof METRICS;
   snapshot: Snapshot;
 }) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
   const { buckets, snapshotTime } = snapshot;
   const table = useRef<HTMLTableElement>(null);
   const [active, setActive] = useState(buckets.length - 1);
   const [hovered, setHovered] = useState<number>();
-  const { label, partial, color } = METRICS[metric];
+  const { label: labelKey, partial, color } = METRICS[metric];
+  const label = t(labelKey);
   const maximum = Math.max(0, ...buckets.map((bucket) => bucket[metric] ?? 0));
   const heatColor = (strength: number) =>
     `color-mix(in oklab, ${color} ${strength}%, var(--default))`;
@@ -138,16 +149,22 @@ function HeatmapGrid({
   const current = buckets[hovered ?? active];
 
   function describe(bucket: Bucket) {
-    const hour = Number(bucket.startTime.slice(11, 13));
-    const end = String(hour + 1).padStart(2, "0");
+    const start = parseServerTime(bucket.startTime);
+    const end = start + 3_600_000;
+    const options = { timeZone: SERVER_TIME_ZONE, timeStyle: "short" } as const;
+    const date = formatDateTime(locale, start, {
+      timeZone: SERVER_TIME_ZONE,
+      dateStyle: "medium",
+    });
+    const timeRange = `${formatDateTime(locale, start, options)}–${formatDateTime(locale, end, options)}`;
     const value = bucket[metric];
-
-    const interval = `${bucket.startTime.slice(0, 10)} ${HOURS[hour]}:00–${end}:00`;
     const summary =
-      value == null ? "无数据" : `${label} ${formatMetric(value)}`;
-    const coverage = bucket[partial] ? " · 未完整采样" : "";
+      value == null
+        ? t("heatmap.noSample")
+        : `${label} ${formatNumber(locale, value)}`;
+    const coverage = bucket[partial] ? ` · ${t("heatmap.partial")}` : "";
 
-    return `${interval} · ${summary}${coverage}`;
+    return `${date} ${timeRange} · ${summary}${coverage}`;
   }
 
   function moveFocus(event: KeyboardEvent<HTMLButtonElement>, index: number) {
@@ -176,7 +193,10 @@ function HeatmapGrid({
         <Card.Title className="font-semibold">{label}</Card.Title>
         {metric === "peakOnlineSessions" ? (
           <Card.Description className="text-xs">
-            每 {snapshot.sampleIntervalSeconds} 秒采样
+            {t("heatmap.interval", {
+              count: snapshot.sampleIntervalSeconds,
+              seconds: formatNumber(locale, snapshot.sampleIntervalSeconds),
+            })}
           </Card.Description>
         ) : null}
       </Card.Header>
@@ -184,14 +204,14 @@ function HeatmapGrid({
         <div className="max-w-full overflow-x-auto pb-1">
           <table
             ref={table}
-            aria-label={`${label}按小时分布`}
+            aria-label={t("heatmap.hourly", { label })}
             className="w-full min-w-[26rem] table-fixed border-separate border-spacing-[3px] text-[0.625rem] tabular-nums"
             onMouseLeave={() => setHovered(undefined)}
           >
             <thead>
               <tr className="text-muted">
-                <th className="w-10 text-left font-medium" scope="col">
-                  日期
+                <th className="w-14 text-left font-medium" scope="col">
+                  {t("heatmap.date")}
                 </th>
                 {HOURS.map((hour) => (
                   <th key={hour} className="font-normal" scope="col">
@@ -207,7 +227,10 @@ function HeatmapGrid({
                     className="text-left text-xs font-medium text-muted"
                     scope="row"
                   >
-                    {date.slice(5)}
+                    {formatServerTime(locale, `${date}T00:00:00`, {
+                      month: "numeric",
+                      day: "numeric",
+                    })}
                   </th>
                   {HOURS.map((hour) => {
                     const index = hours.get(hour);
@@ -260,7 +283,7 @@ function HeatmapGrid({
             <div className="tabular-nums text-foreground">
               {describe(current)}
               {current.startTime.slice(0, 13) === snapshotTime.slice(0, 13)
-                ? ` · 截至 ${snapshotTime.slice(11, 19)}`
+                ? ` · ${t("heatmap.asOf", { time: formatServerTime(locale, snapshotTime, { timeStyle: "medium" }) })}`
                 : null}
             </div>
           ) : null}
@@ -275,8 +298,8 @@ function HeatmapGrid({
                 />
               ))}
             </span>
-            <span>{formatMetric(maximum)}</span>
-            <span className="ml-2">斜纹为无数据</span>
+            <span>{formatNumber(locale, maximum)}</span>
+            <span className="ml-2">{t("heatmap.legend")}</span>
           </div>
         </div>
       </DashboardCardBody>

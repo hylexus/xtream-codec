@@ -1,7 +1,10 @@
+import { useLocale } from "@heroui/react";
+import { useTranslation } from "react-i18next";
 import { Button, Chip, Input, Label, TextField } from "@heroui/react";
 import { ChevronRight } from "lucide-react";
 import { FC, Key, useCallback, useMemo, useState } from "react";
 
+import { formatNumber } from "@/i18n/format.ts";
 import { FilterOptionGroup } from "@/components/filter-option-group.tsx";
 import { PageSection } from "@/components/page-header.tsx";
 import { DataTable, DataTableColumn } from "@/components/ui/data-table.tsx";
@@ -18,10 +21,10 @@ type BeanMetadata = {
 type BeanTableItem = BeanMetadata & { id: string };
 
 const columns: DataTableColumn<BeanTableItem>[] = [
-  { key: "rawClass", label: "类名", isRowHeader: true },
-  { key: "type", label: "声明类型", width: "17%" },
-  { key: "source", label: "来源", width: "15%" },
-  { key: "properties", label: "属性数", width: "15%" },
+  { key: "rawClass", label: "metadata.className", isRowHeader: true },
+  { key: "type", label: "metadata.declarationType", width: "17%" },
+  { key: "source", label: "metadata.source", width: "15%" },
+  { key: "properties", label: "metadata.attributes", width: "15%" },
 ];
 
 const getSimpleClassName = (fullName: string) => {
@@ -329,14 +332,14 @@ const BeanDetail: FC<{ item: BeanMetadata }> = ({ item }) => {
 };
 
 const versionOptions = [
-  { key: "", label: "全部" },
+  { key: "", label: "common.all" },
   { key: "2019", label: "2019" },
   { key: "2013", label: "2013" },
   { key: "2011", label: "2011" },
 ];
 
 const dataTypeOptions = [
-  { key: "", label: "全部" },
+  { key: "", label: "common.all" },
   { key: "basic", label: "basic" },
   { key: "struct", label: "struct" },
   { key: "sequence", label: "sequence" },
@@ -344,6 +347,8 @@ const dataTypeOptions = [
 ];
 
 export const BeanMetadataPage = () => {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
   const [pageSize, setPageSize] = useState(10);
   const [filterClassName, setFilterClassName] = useState("");
   const [filterVersion, setFilterVersion] = useState("");
@@ -388,30 +393,36 @@ export const BeanMetadataPage = () => {
           value={filterClassName}
           onChange={onFilterChange(setFilterClassName)}
         >
-          <Label className="sr-only">类名</Label>
+          <Label className="sr-only">{t("metadata.className")}</Label>
           <Input
             className="h-8 py-0 text-sm"
-            placeholder="输入类名"
+            placeholder={t("metadata.classPlaceholder")}
             variant="secondary"
           />
         </TextField>
         <FilterOptionGroup
           compact
-          label="版本"
-          options={versionOptions}
+          label={t("common.version")}
+          options={versionOptions.map((option) => ({
+            ...option,
+            label: option.key === "" ? t(option.label) : option.label,
+          }))}
           value={filterVersion}
           onChange={onFilterChange(setFilterVersion)}
         />
         <FilterOptionGroup
           compact
-          label="类型"
-          options={dataTypeOptions}
+          label={t("common.type")}
+          options={dataTypeOptions.map((option) => ({
+            ...option,
+            label: option.key === "" ? t(option.label) : option.label,
+          }))}
           value={filterDataType}
           onChange={onFilterChange(setFilterDataType)}
         />
       </>
     );
-  }, [filterClassName, filterVersion, filterDataType, onFilterChange]);
+  }, [filterClassName, filterVersion, filterDataType, onFilterChange, t]);
 
   const items =
     tableData?.data.map((item, index) => ({
@@ -487,7 +498,7 @@ export const BeanMetadataPage = () => {
         ) {
           return (
             <Chip color="success" size="sm" variant="soft">
-              内置
+              {t("metadata.builtin")}
             </Chip>
           );
         }
@@ -501,7 +512,7 @@ export const BeanMetadataPage = () => {
             size="sm"
             variant="soft"
           >
-            {item.properties?.length ?? 0}
+            {formatNumber(locale, item.properties?.length ?? 0)}
           </Chip>
         );
     }
@@ -511,10 +522,15 @@ export const BeanMetadataPage = () => {
     <PageSection>
       <DataTable
         stickyHeader
-        ariaLabel="类元数据列表"
-        columns={columns}
+        ariaLabel={t("metadata.beanList")}
+        columns={columns.map((column) => ({
+          ...column,
+          label: t(column.label),
+        }))}
         emptyMessage={
-          Object.keys(extraParams).length > 0 ? "没有匹配结果" : "暂无数据"
+          Object.keys(extraParams).length > 0
+            ? t("common.noMatch")
+            : t("common.noData")
         }
         filters={topContent}
         fixedLayoutMinWidth="38rem"

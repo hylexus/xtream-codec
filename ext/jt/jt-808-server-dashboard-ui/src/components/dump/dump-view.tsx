@@ -1,20 +1,37 @@
+import { useLocale } from "@heroui/react";
+import { useTranslation } from "react-i18next";
 import {
   EventSourceMessage,
   fetchEventSource,
 } from "@microsoft/fetch-event-source";
+import { LegendOrdinal } from "@visx/legend";
+import { scaleOrdinal } from "@visx/scale";
 import { useCallback, useEffect, useState } from "react";
 
-import { DumpViewMode, MAX_DUMPS_PER_THREAD } from "./constants.ts";
+import {
+  DumpViewMode,
+  MAX_DUMPS_PER_THREAD,
+  STACK_KEYS,
+  THREAD_STATE_STYLES,
+} from "./constants.ts";
 import { DumpDetailDrawer } from "./dump-ui.tsx";
 import { DumpTimelineChart } from "./dump-timeline-chart.tsx";
 import { Dump, Group, SelectedDumpContext, ThreadDumpEntry } from "./types.ts";
 import { DumpBarSegment, collectThreadsAtDump } from "./utils.ts";
 
+import { formatNumber } from "@/i18n/format.ts";
 import { Segment } from "@/components/ui/segment.tsx";
 import { ListCard } from "@/components/ui/list-card.tsx";
 
+const legendScale = scaleOrdinal({
+  domain: STACK_KEYS,
+  range: STACK_KEYS.map((state) => THREAD_STATE_STYLES[state].color),
+});
+
 /** Thread Dump 页：SSE 订阅 + 时间轴 + 详情抽屉 */
 export function DumpView() {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
   const [windowStartMs] = useState(() => Date.now());
   const [groups, setGroups] = useState<Group[]>([]);
   const [viewMode, setViewMode] = useState<DumpViewMode>("grouped");
@@ -176,23 +193,49 @@ export function DumpView() {
       <ListCard
         actions={
           <span className="text-xs text-muted">
-            {groups.length} 个分组 ·{" "}
-            {groups.reduce((n, g) => n + g.threads.length, 0)} 条线程
+            {t("dump.summary", {
+              groups: formatNumber(locale, groups.length),
+              threads: formatNumber(
+                locale,
+                groups.reduce((n, g) => n + g.threads.length, 0),
+              ),
+            })}
           </span>
         }
         filters={
-          <Segment
-            aria-label="展示方式"
-            selectedKey={viewMode}
-            variant="default"
-            onSelectionChange={(key) => setViewMode(key as DumpViewMode)}
-          >
-            <Segment.Item id="grouped">分组</Segment.Item>
-            <Segment.Item id="flat">
-              <Segment.Separator />
-              平铺
-            </Segment.Item>
-          </Segment>
+          <>
+            <Segment
+              aria-label={t("dump.viewMode")}
+              selectedKey={viewMode}
+              variant="default"
+              onSelectionChange={(key) => setViewMode(key as DumpViewMode)}
+            >
+              <Segment.Item id="grouped">{t("dump.grouped")}</Segment.Item>
+              <Segment.Item id="flat">
+                <Segment.Separator />
+                {t("dump.flat")}
+              </Segment.Item>
+            </Segment>
+            <ul className="flex max-w-full flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground sm:pl-2">
+              <LegendOrdinal scale={legendScale}>
+                {(labels) =>
+                  labels.map((label) => (
+                    <li
+                      key={label.datum}
+                      className="inline-flex items-center gap-1.5 whitespace-nowrap"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="size-2.5 rounded-sm"
+                        style={{ backgroundColor: label.value }}
+                      />
+                      {t(`dump.state.${label.datum}`)}
+                    </li>
+                  ))
+                }
+              </LegendOrdinal>
+            </ul>
+          </>
         }
       >
         <div className="min-h-0 overflow-auto border-t border-separator">

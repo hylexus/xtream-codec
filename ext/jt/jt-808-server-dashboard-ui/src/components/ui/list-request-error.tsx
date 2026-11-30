@@ -1,5 +1,8 @@
-import { Button } from "@heroui/react";
+import { useTranslation } from "react-i18next";
+import { Button, useLocale } from "@heroui/react";
 import { CircleAlert } from "lucide-react";
+
+import { formatDateTime } from "@/i18n/format.ts";
 
 type ListRequestErrorProps = {
   receivedAt?: number;
@@ -12,6 +15,8 @@ export function ListRequestError({
   retrying,
   onRetry,
 }: ListRequestErrorProps) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
   const lastResult = receivedAt == null ? undefined : new Date(receivedAt);
 
   return (
@@ -25,14 +30,16 @@ export function ListRequestError({
           className="size-4 shrink-0 text-danger"
         />
         <span className="font-medium text-danger">
-          {lastResult ? "刷新失败，显示上次结果" : "加载失败"}
+          {lastResult ? t("common.refreshFailed") : t("common.loadFailed")}
         </span>
         {lastResult ? (
           <time
             className="text-xs text-muted tabular-nums"
             dateTime={lastResult.toISOString()}
           >
-            上次更新 {lastResult.toLocaleTimeString("zh-CN", { hour12: false })}
+            {t("common.lastUpdated", {
+              time: formatDateTime(locale, lastResult, { timeStyle: "medium" }),
+            })}
           </time>
         ) : null}
       </div>
@@ -42,7 +49,7 @@ export function ListRequestError({
         variant="secondary"
         onPress={onRetry}
       >
-        重试
+        {t("common.retry")}
       </Button>
     </div>
   );

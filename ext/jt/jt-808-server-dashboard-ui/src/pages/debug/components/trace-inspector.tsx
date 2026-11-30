@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Chip } from "@heroui/react";
 import clsx from "clsx";
 
@@ -42,6 +43,7 @@ export const TraceInspector = ({
   trace: CodecTraceView;
   selectedNode?: CodecTraceNode;
 }) => {
+  const { t } = useTranslation();
   const diagnostics = selectedNode?.diagnostics ?? [];
   const diagnosticSource: CodecTraceDiagnostic[] = diagnostics.length
     ? diagnostics
@@ -63,11 +65,13 @@ export const TraceInspector = ({
       <section className="rounded-2xl border border-border/60 bg-background-secondary/50 p-4 shadow-[inset_0_1px_0_rgb(255_255_255/0.035)]">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <div className="text-sm font-semibold">字段详情</div>
+            <div className="text-sm font-semibold">
+              {t("debug.fieldDetails")}
+            </div>
             <div className="mt-1 truncate font-mono text-xs text-muted">
               {selectedNode
                 ? getNodeLabel(selectedNode)
-                : "点击左侧字段查看详情"}
+                : t("debug.selectField")}
             </div>
             {fieldDescription ? (
               <div className="mt-1 truncate text-xs text-muted">
@@ -86,35 +90,41 @@ export const TraceInspector = ({
 
         {selectedNode ? (
           <div className="mt-4 grid gap-2 sm:grid-cols-2">
-            <TraceDetailCell label="字段说明" value={fieldDescription ?? "-"} />
-            <TraceDetailCell label="范围" value={selectedRange} />
-            <TraceDetailCell label="字节数" value={byteSize} />
             <TraceDetailCell
-              label="值摘要"
+              label={t("debug.fieldDescription")}
+              value={fieldDescription ?? "-"}
+            />
+            <TraceDetailCell label={t("debug.range")} value={selectedRange} />
+            <TraceDetailCell label={t("debug.byteCount")} value={byteSize} />
+            <TraceDetailCell
+              label={t("debug.valueSummary")}
               value={selectedNode.valueSummary ?? "-"}
             />
             <TraceDetailCell
-              label="处理器"
+              label={t("common.handler")}
               value={selectedNode.processorType ?? "-"}
             />
             <TraceDetailCell
-              label="Java 类型"
+              label={t("debug.javaType")}
               value={selectedNode.javaType ?? "-"}
             />
             <TraceDetailCell
-              label="状态"
+              label={t("common.status")}
               tone={statusTone(selectedNode.status)}
-              value={selectedNode.status}
+              value={t(`debug.status.${selectedNode.status}`)}
             />
-            <TraceDetailCell label="属性数" value={attributeCount} />
             <TraceDetailCell
-              label="字节偏移"
+              label={t("metadata.attributes")}
+              value={attributeCount}
+            />
+            <TraceDetailCell
+              label={t("debug.byteOffset")}
               value={selectedNode.byteStart ?? "-"}
             />
           </div>
         ) : (
           <div className="mt-4 rounded-xl border border-dashed border-border/70 bg-background px-3 py-4 text-sm text-muted">
-            先在左侧选择一个节点，再查看详细字段信息。
+            {t("debug.selectNode")}
           </div>
         )}
       </section>
@@ -122,7 +132,9 @@ export const TraceInspector = ({
       {hasDiagnostics ? (
         <section className="rounded-2xl border border-border/60 bg-background-secondary/50 p-4">
           <div className="flex items-center justify-between gap-2">
-            <div className="text-sm font-semibold">诊断</div>
+            <div className="text-sm font-semibold">
+              {t("debug.diagnostics")}
+            </div>
             <Chip color="danger" size="sm" variant="soft">
               {diagnosticSource.length}
             </Chip>

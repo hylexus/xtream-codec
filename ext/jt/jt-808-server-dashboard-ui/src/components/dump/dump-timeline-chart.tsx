@@ -1,8 +1,8 @@
+import { useLocale } from "@heroui/react";
+import { useTranslation } from "react-i18next";
 import { AxisBottom } from "@visx/axis";
 import { Group } from "@visx/group";
-import { LegendOrdinal } from "@visx/legend";
 import { ParentSize } from "@visx/responsive";
-import { scaleOrdinal } from "@visx/scale";
 import clsx from "clsx";
 import { FC, KeyboardEvent, useLayoutEffect, useMemo, useRef } from "react";
 
@@ -11,7 +11,6 @@ import {
   DumpViewMode,
   GROUP_HEADER_HEIGHT,
   GROUP_SECTION_GAP,
-  STACK_KEYS,
   THREAD_BAR_VERTICAL_INSET,
   THREAD_LABEL_WIDTH,
   THREAD_ROW_HEIGHT,
@@ -20,17 +19,19 @@ import {
 } from "./constants.ts";
 import { DumpTimelineBar } from "./dump-timeline-bar.tsx";
 import { buildTimelineScale } from "./timeline-scale.ts";
-import { DumpBarSegment, dumpSegmentKey, segmentsMatch } from "./utils.ts";
+import {
+  DumpBarSegment,
+  dumpSegmentKey,
+  parseDumpTime,
+  segmentsMatch,
+} from "./utils.ts";
 import {
   Group as DumpGroupModel,
   SelectedDumpContext,
   Thread,
 } from "./types.ts";
 
-const legendScale = scaleOrdinal({
-  domain: STACK_KEYS,
-  range: STACK_KEYS.map((k) => THREAD_STATE_STYLES[k].color),
-});
+import { formatDateTime } from "@/i18n/format.ts";
 
 type LayoutRow =
   | {
@@ -144,6 +145,8 @@ const TimelineBars: FC<TimelineBarsProps> = ({
   onBarClick,
   onBarHover,
 }) => {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
   const handleBarKeyDown = (
     e: KeyboardEvent<SVGRectElement>,
     segment: DumpBarSegment,
@@ -206,7 +209,13 @@ const TimelineBars: FC<TimelineBarsProps> = ({
                 <DumpTimelineBar
                   key={`${groupName}-${thread.threadName}-${entry.time}`}
                   animateEnter={animateEnter}
-                  ariaLabel={`${thread.threadName} ${state} at ${entry.time}`}
+                  ariaLabel={t("dump.segment", {
+                    thread: thread.threadName,
+                    state: t(`dump.state.${state}`),
+                    time: formatDateTime(locale, parseDumpTime(entry.time), {
+                      timeStyle: "medium",
+                    }),
+                  })}
                   barHeight={barHeight}
                   barY={barY}
                   emphasize={animateEnter}
@@ -271,6 +280,8 @@ export const DumpTimelineChart: FC<DumpTimelineChartProps> = ({
   onBarClick,
   onBarHover,
 }) => {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
   const layout = useMemo(
     () => buildLayout(groups, viewMode),
     [groups, viewMode],
@@ -332,7 +343,7 @@ export const DumpTimelineChart: FC<DumpTimelineChartProps> = ({
                 className="flex items-center px-2 text-xs text-muted-foreground"
                 style={{ height: THREAD_ROW_HEIGHT }}
               >
-                等待线程数据…
+                {t("dump.waiting")}
               </div>
             ) : (
               layout.map((row, index) => {
@@ -362,6 +373,7 @@ export const DumpTimelineChart: FC<DumpTimelineChartProps> = ({
             <ParentSize debounceTime={10}>
               {({ width: plotContainerWidth }) => {
                 const timeline = buildTimelineScale(
+                  locale,
                   windowStartMs,
                   groups,
                   plotContainerWidth,
@@ -422,24 +434,6 @@ export const DumpTimelineChart: FC<DumpTimelineChartProps> = ({
             </ParentSize>
           </div>
         </div>
-      </div>
-      <div className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-1">
-        <LegendOrdinal scale={legendScale}>
-          {(labels) =>
-            labels.map((label) => (
-              <span
-                key={label.datum}
-                className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"
-              >
-                <span
-                  className="inline-block size-2.5 rounded-sm"
-                  style={{ backgroundColor: label.value }}
-                />
-                {label.datum}
-              </span>
-            ))
-          }
-        </LegendOrdinal>
       </div>
     </div>
   );

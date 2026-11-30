@@ -1,9 +1,11 @@
+import { useTranslation } from "react-i18next";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { DebugFormCard } from "./components/debug-form-card";
 import { TraceResultsPanel } from "./components/trace-results-panel";
 import {
   DebugMode,
+  DebugInputError,
   DecodeResult,
   getEntityOptionLabel,
   getEntityOptionSearchText,
@@ -41,9 +43,6 @@ type DebugRun = {
   traces: CodecTraceView[];
 };
 
-const runTitle = (run: DebugRun) =>
-  `${run.mode === "decode" ? "解码" : "编码"} · ${run.entityLabel}`;
-
 const getSampleValue = (mode: DebugDraftMode, targetClass: string) => {
   const sample = (codecMockData as Record<string, CodecMockDataItem>)[
     targetClass
@@ -57,6 +56,9 @@ const getSampleValue = (mode: DebugDraftMode, targetClass: string) => {
 };
 
 export const DebugPage = () => {
+  const { t } = useTranslation();
+  const runTitle = (run: DebugRun) =>
+    `${t(run.mode === "decode" ? "debug.decode" : "debug.encode")} · ${run.entityLabel}`;
   const [mode, setMode] = useState<DebugMode>("decode");
   const [options, setOptions] = useState<CodecDebugOptions>();
   const [selectedClass, setSelectedClass] = useState("");
@@ -70,7 +72,7 @@ export const DebugPage = () => {
   const [hexString, setHexString] = useState("");
   const [bodyJson, setBodyJson] = useState("{}");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<string | DebugInputError>("");
   const [successfulRun, setSuccessfulRun] = useState<DebugRun>();
   const [failedRun, setFailedRun] = useState<DebugRun>();
   const draftsRef = useRef<DebugDrafts>(readDebugDrafts());
@@ -239,22 +241,28 @@ export const DebugPage = () => {
   };
 
   const runEncode = async () => {
-    const bodyData = JSON.parse(bodyJson) as Dic;
-    const flowIdValue = requireIntegerField(flowId, "流水号");
+    let bodyData: Dic;
+
+    try {
+      bodyData = JSON.parse(bodyJson) as Dic;
+    } catch {
+      throw new DebugInputError("debug.invalidJson");
+    }
+    const flowIdValue = requireIntegerField(flowId, "debug.flowId");
     const reversedBit15InHeaderValue = requireIntegerField(
       reversedBit15InHeader,
-      "保留位",
+      "debug.reservedBit",
     );
     const maxPackageSizeValue = requireIntegerField(
       maxPackageSize,
-      "单包最大字节数",
+      "debug.maxPackageSize",
     );
 
     if (reversedBit15InHeaderValue < 0 || reversedBit15InHeaderValue > 1) {
-      throw new Error("保留位只能是 0 或 1");
+      throw new DebugInputError("debug.invalidReservedBit");
     }
     if (maxPackageSizeValue < 25) {
-      throw new Error("单包最大字节数不能小于 25");
+      throw new DebugInputError("debug.invalidPackageSize");
     }
 
     const response = await request<CodecDebugTracker[]>({
@@ -285,7 +293,7 @@ export const DebugPage = () => {
     setFailedRun(undefined);
     try {
       if (!selectedClass) {
-        throw new Error("请选择实体类型");
+        throw new DebugInputError("debug.selectEntity");
       }
       const entityLabel = [
         selectedEntityLabel || selectedClass,
@@ -307,14 +315,17 @@ export const DebugPage = () => {
         )
       ) {
         setFailedRun(completedRun);
-        setError(
-          `${mode === "decode" ? "解码" : "编码"}失败，详情见本次 Trace。`,
-        );
       } else {
         setSuccessfulRun(completedRun);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(
+        err instanceof DebugInputError
+          ? err
+          : err instanceof Error
+            ? err.message
+            : String(err),
+      );
     } finally {
       setLoading(false);
     }
@@ -355,12 +366,19 @@ export const DebugPage = () => {
           onVersionChange={setVersion}
         />
 
-        {error ? (
+        {error || failedRun ? (
           <div
             className="rounded-md border border-danger/40 bg-danger/10 p-3 text-sm text-danger"
             role="alert"
           >
-            {error}
+            {error instanceof DebugInputError
+              ? t(error.key, error.fieldKey ? { field: t(error.fieldKey) } : {})
+              : error ||
+                t(
+                  failedRun?.mode === "decode"
+                    ? "debug.decodeFailed"
+                    : "debug.encodeFailed",
+                )}
           </div>
         ) : null}
 
@@ -368,7 +386,7 @@ export const DebugPage = () => {
           <TraceResultsPanel
             key="failed"
             result={failedRun.result}
-            traceTitle={`本次失败 · ${runTitle(failedRun)}`}
+            traceTitle={t("debug.failedRun", { title: runTitle(failedRun) })}
             traces={failedRun.traces}
           />
         ) : null}

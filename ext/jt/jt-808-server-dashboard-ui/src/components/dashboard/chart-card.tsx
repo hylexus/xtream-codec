@@ -36,7 +36,7 @@ export function ChartCard({
         {stats?.length ? (
           <dl className="order-last m-0 flex basis-full flex-wrap items-center gap-x-3 gap-y-1 @min-[34rem]:order-none @min-[34rem]:basis-auto">
             {stats.map((stat) => (
-              <ChartMiniStat key={stat.label} {...stat} />
+              <ChartMiniStat key={stat.id} {...stat} />
             ))}
           </dl>
         ) : null}

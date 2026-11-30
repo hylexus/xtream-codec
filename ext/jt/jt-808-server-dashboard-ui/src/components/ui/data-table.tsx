@@ -1,6 +1,7 @@
 import { Table } from "@heroui/react";
 import clsx from "clsx";
 import { ComponentProps, CSSProperties, Fragment, Key, ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 
 import { ListPageFooter } from "@/components/list-page-footer.tsx";
 import { ListCard } from "@/components/ui/list-card.tsx";
@@ -62,12 +63,13 @@ export function DataTable<T extends { id?: string }>({
   onSearchChange,
   loading,
   loadFailure,
-  emptyMessage = "暂无数据",
+  emptyMessage,
   filters,
   stickyHeader,
   fixedLayoutMinWidth,
   tableRootProps,
 }: DataTableProps<T>) {
+  const { t } = useTranslation();
   const fixedLayout = fixedLayoutMinWidth != null;
   const hasResult = total != null;
 
@@ -133,7 +135,7 @@ export function DataTable<T extends { id?: string }>({
                     className="px-4 py-8 text-center text-sm text-muted"
                     role="status"
                   >
-                    {emptyMessage}
+                    {emptyMessage ?? t("common.noData")}
                   </p>
                 )}
               >

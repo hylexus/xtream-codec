@@ -17,11 +17,13 @@
 package io.github.hylexus.xtream.codec.ext.jt808.dashboard.domain.vo;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.github.hylexus.xtream.codec.common.XtreamVersion;
 import io.github.hylexus.xtream.codec.ext.jt808.boot.properties.XtreamJt808ServerProperties;
 import io.github.hylexus.xtream.codec.ext.jt808.dashboard.domain.values.SimpleTypes;
 import io.netty.buffer.ByteBuf;
 import io.netty.util.Version;
+import org.jspecify.annotations.Nullable;
 import org.springframework.boot.SpringBootVersion;
 import org.springframework.core.SpringVersion;
 
@@ -43,7 +45,35 @@ public record ServerInfoVo(
         this(serverStartupTime, SimpleTypes.JavaInfo.INSTANCE, SimpleTypes.OsInfo.INSTANCE, configuration, Dependencies.INSTANCE, dashboardFeatures);
     }
 
-    public record DashboardFeatures(boolean metricsHeatmapEnabled) {
+    public record DashboardFeatures(
+            boolean metricsHeatmapEnabled,
+            @JsonInclude(JsonInclude.Include.NON_NULL) ServerInfoVo.@Nullable DashboardNotice notice) {
+
+        public DashboardFeatures {
+            if (notice != null && notice.title() == null && notice.content() == null) {
+                notice = null;
+            }
+        }
+
+        public DashboardFeatures(boolean metricsHeatmapEnabled) {
+            this(metricsHeatmapEnabled, null);
+        }
+    }
+
+    public record DashboardNotice(
+            String status,
+            @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable String title,
+            @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable String content) {
+
+        public DashboardNotice {
+            final var value = status.strip().toLowerCase();
+            status = switch (value) {
+                case "default", "accent", "success", "warning", "danger" -> value;
+                default -> "accent";
+            };
+            title = title == null || title.isBlank() ? null : title.strip();
+            content = content == null || content.isBlank() ? null : content.strip();
+        }
     }
 
     public record Dependencies(

@@ -1,4 +1,5 @@
-import { Button, Chip, Drawer, Table } from "@heroui/react";
+import { useTranslation } from "react-i18next";
+import { Button, Chip, Drawer, Table, useLocale } from "@heroui/react";
 import { fetchEventSource } from "@microsoft/fetch-event-source";
 import clsx from "clsx";
 import {
@@ -14,7 +15,7 @@ import { JsonPreview } from "@/components/json-preview.tsx";
 import { PageSection } from "@/components/page-header.tsx";
 import { dashboardMetricSuccess } from "@/components/ui/dashboard-typography.tsx";
 import { ListCard } from "@/components/ui/list-card.tsx";
-import { formatMetric } from "@/utils/dashboard-metrics.ts";
+import { formatNumber, formatServerTime } from "@/i18n/format.ts";
 
 type CompletedMetrics = { count?: number; total?: number; max?: number };
 
@@ -39,10 +40,10 @@ type SchedulerSample = { time: string; value: Scheduler };
 type StreamStatus = "connecting" | "live" | "reconnecting" | "closed";
 
 const schedulerNames = new Map([
-  ["xtreamEventPublisherScheduler", "事件发布器"],
-  ["xtreamHandlerAdapterNonBlockingScheduler", "非阻塞处理器"],
-  ["xtreamHandlerAdapterBlockingScheduler", "阻塞处理器"],
-  ["xtreamRequestDispatcherScheduler", "请求分发器"],
+  ["xtreamEventPublisherScheduler", "scheduler.eventPublisher"],
+  ["xtreamHandlerAdapterNonBlockingScheduler", "scheduler.nonBlockingHandler"],
+  ["xtreamHandlerAdapterBlockingScheduler", "scheduler.blockingHandler"],
+  ["xtreamRequestDispatcherScheduler", "scheduler.dispatcher"],
 ]);
 
 const activeColor =
@@ -55,89 +56,128 @@ const pendingTone = `bg-warning-soft ${pendingColor}`;
 
 const metricColumns = [
   {
-    label: "执行中",
+    label: "scheduler.active",
     icon: Activity,
     tone: activeTone,
   },
   {
-    label: "待执行",
+    label: "scheduler.pending",
     icon: Clock3,
     tone: pendingTone,
   },
   {
-    label: "累计完成",
+    label: "scheduler.completed",
     icon: CircleCheck,
     tone: completedTone,
   },
   {
-    label: "平均执行耗时",
+    label: "scheduler.averageDuration",
     icon: Timer,
     tone: "bg-surface-secondary text-muted",
   },
 ];
 
-const durationFormatter = new Intl.NumberFormat("zh-CN", {
-  maximumFractionDigits: 2,
-});
+const durationOptions = { maximumFractionDigits: 2 };
 
-function formatDuration(seconds: number | undefined) {
+function formatDuration(locale: string, seconds: number | undefined) {
   if (seconds == null || !Number.isFinite(seconds) || seconds < 0) return "—";
-  if (seconds >= 1) return `${durationFormatter.format(seconds)} s`;
+  if (seconds >= 1)
+    return `${formatNumber(locale, seconds, durationOptions)} s`;
   if (seconds === 0 || seconds >= 0.00001) {
-    return `${durationFormatter.format(seconds * 1_000)} ms`;
+    return `${formatNumber(locale, seconds * 1_000, durationOptions)} ms`;
   }
-  if (seconds < 0.00000001) return "<0.01 µs";
+  if (seconds < 0.00000001)
+    return `<${formatNumber(locale, 0.01, durationOptions)} µs`;
 
-  return `${durationFormatter.format(seconds * 1_000_000)} µs`;
+  return `${formatNumber(locale, seconds * 1_000_000, durationOptions)} µs`;
 }
 
-function averageDuration(completed: CompletedMetrics | undefined) {
+function averageDuration(
+  locale: string,
+  completed: CompletedMetrics | undefined,
+) {
   const { count, total } = completed ?? {};
 
   return count != null && count > 0 && total != null
-    ? formatDuration(total / count)
+    ? formatDuration(locale, total / count)
     : "—";
 }
 
 function SchedulerDetails({ scheduler }: { scheduler: Scheduler }) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
   const { active, pending, completed, submitted } = scheduler.value ?? {};
-  const displayName = schedulerNames.get(scheduler.name) ?? scheduler.name;
+  const nameKey = schedulerNames.get(scheduler.name);
+  const displayName = nameKey ? t(nameKey) : scheduler.name;
   const groups = [
     {
-      title: "任务耗时",
+      title: t("scheduler.timings"),
       metrics: [
-        ["执行中任务累计耗时", formatDuration(active?.duration), activeTone],
-        ["待执行任务累计等待", formatDuration(pending?.duration), pendingTone],
-        ["已完成任务累计耗时", formatDuration(completed?.total), completedTone],
-        ["窗口最大执行耗时", formatDuration(completed?.max)],
+        [
+          t("scheduler.activeDuration"),
+          formatDuration(locale, active?.duration),
+          activeTone,
+        ],
+        [
+          t("scheduler.pendingDuration"),
+          formatDuration(locale, pending?.duration),
+          pendingTone,
+        ],
+        [
+          t("scheduler.completedDuration"),
+          formatDuration(locale, completed?.total),
+          completedTone,
+        ],
+        [t("scheduler.windowMax"), formatDuration(locale, completed?.max)],
       ],
     },
     {
-      title: "提交次数",
+      title: t("scheduler.submissions"),
       metrics: [
-        ["直接提交", formatMetric(submitted?.direct)],
-        ["延迟提交", formatMetric(submitted?.delayed)],
-        ["周期任务首次提交", formatMetric(submitted?.periodicInitial)],
-        ["周期任务后续执行", formatMetric(submitted?.periodicIteration)],
+        [t("scheduler.direct"), formatNumber(locale, submitted?.direct)],
+        [t("scheduler.delayed"), formatNumber(locale, submitted?.delayed)],
+        [
+          t("scheduler.periodicInitial"),
+          formatNumber(locale, submitted?.periodicInitial),
+        ],
+        [
+          t("scheduler.periodicIteration"),
+          formatNumber(locale, submitted?.periodicIteration),
+        ],
       ],
     },
   ];
 
   return (
     <>
-      <Drawer.Header className="relative border-b border-separator bg-linear-to-br from-accent-soft to-transparent pr-12">
-        <Drawer.Heading className="wrap-anywhere">{displayName}</Drawer.Heading>
-        {displayName !== scheduler.name && (
-          <p className="font-mono text-xs wrap-anywhere text-muted">
-            {scheduler.name}
-          </p>
-        )}
-        {scheduler.remark && (
-          <p className="text-sm text-muted">{scheduler.remark}</p>
-        )}
-        <Drawer.CloseTrigger aria-label="关闭调度器详情" />
+      <Drawer.Header className="shrink-0 flex-row items-start gap-3 border-b border-separator pb-4">
+        <span
+          aria-hidden="true"
+          className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent"
+        >
+          <Activity className="size-4" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <Drawer.Heading className="text-lg/8 font-semibold wrap-anywhere">
+            {displayName}
+          </Drawer.Heading>
+          {displayName !== scheduler.name && (
+            <p className="font-mono text-xs/5 wrap-anywhere text-muted">
+              {scheduler.name}
+            </p>
+          )}
+          {scheduler.remark && (
+            <p className="mt-1.5 text-sm/5 wrap-anywhere text-muted">
+              {scheduler.remark}
+            </p>
+          )}
+        </div>
+        <Drawer.CloseTrigger
+          aria-label={t("scheduler.closeDetails")}
+          className="static shrink-0"
+        />
       </Drawer.Header>
-      <Drawer.Body className="space-y-4">
+      <Drawer.Body className="mt-3 space-y-4">
         {groups.map(({ title, metrics }) => (
           <section key={title}>
             <h3 className="mb-2 text-sm font-semibold text-foreground">
@@ -174,7 +214,7 @@ function SchedulerDetails({ scheduler }: { scheduler: Scheduler }) {
         {scheduler.metadata && Object.keys(scheduler.metadata).length > 0 && (
           <section>
             <h3 className="mb-2 text-sm font-semibold text-foreground">
-              元数据
+              {t("common.metadata")}
             </h3>
             <JsonPreview json={scheduler.metadata} page="threads-metadata" />
           </section>
@@ -185,6 +225,8 @@ function SchedulerDetails({ scheduler }: { scheduler: Scheduler }) {
 }
 
 export const ThreadsPage = () => {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
   const [samples, setSamples] = useState(new Map<string, SchedulerSample>());
   const [selected, setSelected] = useState<string | null>(null);
   const [streamStatus, setStreamStatus] = useState<StreamStatus>("connecting");
@@ -251,10 +293,10 @@ export const ThreadsPage = () => {
   }, []);
 
   const streamLabel = {
-    connecting: "正在连接…",
-    live: rows.length ? "实时" : "等待首条采样…",
-    reconnecting: "正在重连…",
-    closed: rows.length ? "指标流已结束" : "暂无调度器指标",
+    connecting: t("stream.opening"),
+    live: rows.length ? t("stream.live") : t("stream.firstSample"),
+    reconnecting: t("stream.retrying"),
+    closed: rows.length ? t("stream.ended") : t("scheduler.noMetrics"),
   }[streamStatus];
 
   return (
@@ -263,7 +305,11 @@ export const ThreadsPage = () => {
         actions={
           latestTime && (
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted tabular-nums">
-              <span>最近采样 {latestTime.replace(/\.\d{3}$/, "")}</span>
+              <span>
+                {t("scheduler.lastSample", {
+                  time: formatServerTime(locale, latestTime),
+                })}
+              </span>
               <span role="status">
                 <Chip
                   className={clsx(
@@ -292,17 +338,17 @@ export const ThreadsPage = () => {
             </div>
           )
         }
-        title="任务总览"
+        title={t("scheduler.overview")}
         total={rows.length}
       >
         <Table.Root className="flex min-h-0 flex-col">
           <Table.ScrollContainer className="min-h-0">
             <Table.Content
-              aria-label="调度器任务总览"
+              aria-label={t("scheduler.taskOverview")}
               className="min-w-[41rem]"
             >
               <Table.Header className="sticky top-0 z-10">
-                <Table.Column isRowHeader>调度器</Table.Column>
+                <Table.Column isRowHeader>{t("common.scheduler")}</Table.Column>
                 {metricColumns.map(({ label, icon: Icon, tone }) => (
                   <Table.Column key={label} className="text-right">
                     <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
@@ -315,7 +361,7 @@ export const ThreadsPage = () => {
                       >
                         <Icon className="size-3" />
                       </span>
-                      {label}
+                      {t(label)}
                     </span>
                   </Table.Column>
                 ))}
@@ -330,16 +376,19 @@ export const ThreadsPage = () => {
               >
                 {({ value: scheduler }) => {
                   const { name } = scheduler;
-                  const displayName = schedulerNames.get(name) ?? name;
+                  const nameKey = schedulerNames.get(name);
+                  const displayName = nameKey ? t(nameKey) : name;
                   const { active, pending, completed } = scheduler.value ?? {};
-                  const average = averageDuration(completed);
+                  const average = averageDuration(locale, completed);
 
                   return (
                     <Table.Row id={name}>
                       <Table.Cell className="py-2.5">
                         <Button
                           aria-haspopup="dialog"
-                          aria-label={`查看 ${displayName} 详情`}
+                          aria-label={t("scheduler.viewDetails", {
+                            name: displayName,
+                          })}
                           className="group h-auto max-w-sm gap-2 rounded-lg px-1 py-0.5 text-left whitespace-normal hover:text-accent"
                           variant="ghost"
                           onPress={() => setSelected(name)}
@@ -380,11 +429,11 @@ export const ThreadsPage = () => {
                               size="sm"
                               variant="soft"
                             >
-                              {formatMetric(value)}
+                              {formatNumber(locale, value)}
                             </Chip>
                           ) : (
                             <span className="text-muted">
-                              {formatMetric(value)}
+                              {formatNumber(locale, value)}
                             </span>
                           )}
                         </Table.Cell>
@@ -397,7 +446,7 @@ export const ThreadsPage = () => {
                               : "text-muted",
                           )}
                         >
-                          {formatMetric(completed?.count)}
+                          {formatNumber(locale, completed?.count)}
                         </span>
                       </Table.Cell>
                       <Table.Cell className="text-right tabular-nums">
@@ -427,7 +476,7 @@ export const ThreadsPage = () => {
       >
         <Drawer.Backdrop>
           <Drawer.Content placement="right">
-            <Drawer.Dialog className="w-full max-w-lg">
+            <Drawer.Dialog className="w-full max-w-lg p-4 sm:p-6">
               {selectedScheduler && (
                 <SchedulerDetails scheduler={selectedScheduler} />
               )}

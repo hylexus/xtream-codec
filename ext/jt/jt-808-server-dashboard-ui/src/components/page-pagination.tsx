@@ -1,5 +1,6 @@
 import { Pagination } from "@heroui/react";
 import { FC } from "react";
+import { useTranslation } from "react-i18next";
 
 export interface PagePaginationProps {
   page: number;
@@ -12,6 +13,8 @@ export const PagePagination: FC<PagePaginationProps> = ({
   total,
   onChange,
 }) => {
+  const { t } = useTranslation();
+
   if (total <= 0) {
     return null;
   }
@@ -35,10 +38,15 @@ export const PagePagination: FC<PagePaginationProps> = ({
   });
 
   return (
-    <Pagination className="mx-auto w-full max-w-md justify-center" size="sm">
+    <Pagination
+      aria-label={t("pagination.label")}
+      className="mx-auto w-full max-w-md justify-center"
+      size="sm"
+    >
       <Pagination.Content className="flex w-full flex-wrap items-center justify-center gap-1">
         <Pagination.Item>
           <Pagination.Previous
+            aria-label={t("pagination.previous")}
             isDisabled={page <= 1}
             onPress={() => onChange(Math.max(1, page - 1))}
           >
@@ -49,6 +57,7 @@ export const PagePagination: FC<PagePaginationProps> = ({
           <Pagination.Item key={item}>
             {typeof item === "number" ? (
               <Pagination.Link
+                aria-label={t("pagination.page", { page: item })}
                 isActive={item === page}
                 onPress={() => onChange(item)}
               >
@@ -61,6 +70,7 @@ export const PagePagination: FC<PagePaginationProps> = ({
         ))}
         <Pagination.Item>
           <Pagination.Next
+            aria-label={t("pagination.next")}
             isDisabled={page >= total}
             onPress={() => onChange(Math.min(total, page + 1))}
           >

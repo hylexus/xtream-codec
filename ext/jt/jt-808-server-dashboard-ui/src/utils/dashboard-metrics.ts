@@ -1,3 +1,4 @@
+import { formatDateTime } from "@/i18n/format.ts";
 import { Metrics } from "@/types";
 import { getKeyValue } from "@/utils/get-key-value.ts";
 
@@ -13,25 +14,21 @@ export const SESSION_METRIC_KEYS = [
     key: "tcpInstructionSession",
     protocolType: "TCP",
     serverKey: "instructionServer",
-    serverRole: "指令服务器",
   },
   {
     key: "tcpAttachmentSession",
     protocolType: "TCP",
     serverKey: "attachmentServer",
-    serverRole: "附件服务器",
   },
   {
     key: "udpInstructionSession",
     protocolType: "UDP",
     serverKey: "instructionServer",
-    serverRole: "指令服务器",
   },
   {
     key: "udpAttachmentSession",
     protocolType: "UDP",
     serverKey: "attachmentServer",
-    serverRole: "附件服务器",
   },
 ] as const;
 
@@ -39,22 +36,18 @@ export const REQUEST_METRIC_KEYS = [
   {
     key: "tcpInstructionRequest",
     protocolType: "TCP",
-    serverRole: "指令服务器",
   },
   {
     key: "tcpAttachmentRequest",
     protocolType: "TCP",
-    serverRole: "附件服务器",
   },
   {
     key: "udpInstructionRequest",
     protocolType: "UDP",
-    serverRole: "指令服务器",
   },
   {
     key: "udpAttachmentRequest",
     protocolType: "UDP",
-    serverRole: "附件服务器",
   },
 ] as const;
 
@@ -64,15 +57,6 @@ export const CHANNEL_METRIC_ROWS = SESSION_METRIC_KEYS.map(
     request: REQUEST_METRIC_KEYS[index],
   }),
 );
-
-export function channelShortLabel(session: {
-  protocolType: string;
-  serverRole: string;
-}) {
-  const role = session.serverRole === "附件服务器" ? "附件" : "指令";
-
-  return `${session.protocolType} · ${role}`;
-}
 
 export function asMetricSlice(value: unknown): MetricSlice {
   if (value != null && typeof value === "object") {
@@ -86,14 +70,8 @@ export function sliceForKey(metrics: Metrics, key: string): MetricSlice {
   return asMetricSlice(getKeyValue(metrics, key));
 }
 
-const metricFormatter = new Intl.NumberFormat("zh-CN");
-
-export function formatMetric(value: number | null | undefined): string {
-  return value == null ? "—" : metricFormatter.format(value);
-}
-
-export function formatSampleTime(time: number): string {
-  return new Date(time).toISOString().slice(11, 19);
+export function formatSampleTime(locale: string, time: number): string {
+  return formatDateTime(locale, time, { timeZone: "UTC", timeStyle: "medium" });
 }
 
 function metricNumber(value: unknown): number | null {

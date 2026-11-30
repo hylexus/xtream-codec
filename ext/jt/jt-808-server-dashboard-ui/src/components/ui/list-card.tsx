@@ -1,4 +1,6 @@
-import { Card, Chip, Input } from "@heroui/react";
+import { useTranslation } from "react-i18next";
+import { Card, Chip, Input, useLocale } from "@heroui/react";
+import clsx from "clsx";
 import { Search } from "lucide-react";
 import { ReactNode } from "react";
 
@@ -7,6 +9,7 @@ import {
   DashboardCardBody,
   DashboardCardFooter,
 } from "@/components/ui/dashboard-card.tsx";
+import { formatNumber } from "@/i18n/format.ts";
 
 type ListCardProps = {
   title?: string;
@@ -24,24 +27,26 @@ export function ListCard({
   title,
   total,
   actions,
-  searchPlaceholder = "搜索...",
+  searchPlaceholder,
   searchValue,
   onSearchChange,
   filters,
   footer,
   children,
 }: ListCardProps) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
   const search = onSearchChange && (
-    <div className="relative w-48 max-w-full">
+    <div className="relative w-60 max-w-full">
       <Search
         className="pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2 text-muted"
         strokeWidth={1.75}
       />
       <Input
         fullWidth
-        aria-label="搜索"
+        aria-label={t("common.search")}
         className="h-8 py-0 pl-7 text-sm"
-        placeholder={searchPlaceholder}
+        placeholder={searchPlaceholder ?? t("common.searchPlaceholder")}
         value={searchValue}
         variant="secondary"
         onChange={(event) => onSearchChange(event.target.value)}
@@ -58,13 +63,18 @@ export function ListCard({
               <span>{title}</span>
               {total != null ? (
                 <Chip className="tabular-nums" size="sm" variant="soft">
-                  {total}
+                  {formatNumber(locale, total)}
                 </Chip>
               ) : null}
             </Card.Title>
           ) : null}
           {search || filters ? (
-            <div className="flex min-w-0 flex-1 basis-48 flex-wrap items-center gap-2">
+            <div
+              className={clsx(
+                "flex min-w-0 flex-1 flex-wrap items-center gap-2",
+                search ? "basis-60" : "basis-48",
+              )}
+            >
               {search}
               {filters}
             </div>

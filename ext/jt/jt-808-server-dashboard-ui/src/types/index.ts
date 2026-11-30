@@ -109,6 +109,11 @@ export interface UdpServerProperties {
 export interface ServerInfo {
   dashboardFeatures?: {
     metricsHeatmapEnabled?: boolean;
+    notice?: {
+      status: "default" | "accent" | "success" | "warning" | "danger";
+      title?: string;
+      content?: string;
+    };
   };
   dependencies: Dependencies;
   // 服务启动时间

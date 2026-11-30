@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import {
   Button,
   FieldError,
@@ -27,6 +28,7 @@ export function PagePaginationControls({
   onPageChange,
   onPageSizeChange,
 }: PagePaginationControlsProps) {
+  const { t } = useTranslation();
   const [invalidPage, setInvalidPage] = useState(false);
   const canJump = pages > 1;
 
@@ -47,7 +49,9 @@ export function PagePaginationControls({
           }
         }}
       >
-        <Label className="shrink-0 font-normal text-muted">每页</Label>
+        <Label className="shrink-0 font-normal text-muted">
+          {t("pagination.perPage")}
+        </Label>
         <Select.Trigger className="h-8 min-h-8 items-center py-0">
           <Select.Value className="whitespace-nowrap text-sm" />
           <Select.Indicator />
@@ -55,8 +59,12 @@ export function PagePaginationControls({
         <Select.Popover placement="top">
           <ListBox>
             {pageSizeOptions.map((size) => (
-              <ListBox.Item key={size} id={size} textValue={`${size} 条`}>
-                {size} 条
+              <ListBox.Item
+                key={size}
+                id={size}
+                textValue={t("pagination.size", { value: size })}
+              >
+                {t("pagination.size", { value: size })}
                 <ListBox.ItemIndicator />
               </ListBox.Item>
             ))}
@@ -90,7 +98,7 @@ export function PagePaginationControls({
           }}
         >
           <TextField
-            aria-label="目标页码"
+            aria-label={t("pagination.target")}
             isInvalid={invalidPage}
             name="page"
             variant="secondary"
@@ -102,11 +110,11 @@ export function PagePaginationControls({
               placeholder={String(page)}
             />
             <FieldError className="text-xs">
-              请输入 1 至 {pages} 的整数页码
+              {t("pagination.invalid", { pages })}
             </FieldError>
           </TextField>
           <Button size="sm" type="submit" variant="secondary">
-            跳转
+            {t("pagination.go")}
           </Button>
         </Form>
       ) : null}

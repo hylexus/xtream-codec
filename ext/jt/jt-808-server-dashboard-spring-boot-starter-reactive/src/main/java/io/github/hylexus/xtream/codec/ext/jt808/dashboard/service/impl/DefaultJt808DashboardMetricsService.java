@@ -37,6 +37,7 @@ import java.lang.management.ThreadMXBean;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Arrays;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -105,18 +106,17 @@ public class DefaultJt808DashboardMetricsService implements Jt808DashboardMetric
     }
 
     // 基于 Micrometer 的 JvmThreadMetrics#getThreadStateCount() 改为对同一快照分组计数，来源及许可见 THIRD-PARTY-SOURCE-NOTICES.txt。
-    private static SimpleTypes.SimpleJvmThreadMetrics simpleJvmThreadMetrics(ThreadMXBean threadBean, ThreadInfo[] threadInfos) {
-        final Thread.State[] threadStates = Thread.State.values();
-        final long[] counts = new long[threadStates.length];
+    private static SimpleTypes.SimpleJvmThreadMetrics simpleJvmThreadMetrics(ThreadMXBean threadBean, @Nullable ThreadInfo[] threadInfos) {
+        final Map<Thread.State, Long> counts = new EnumMap<>(Thread.State.class);
         for (final ThreadInfo threadInfo : threadInfos) {
             if (threadInfo != null) {
-                counts[threadInfo.getThreadState().ordinal()]++;
+                counts.merge(threadInfo.getThreadState(), 1L, Long::sum);
             }
         }
 
         final Map<String, Long> states = new HashMap<>();
-        for (final Thread.State state : threadStates) {
-            states.put(state.name(), counts[state.ordinal()]);
+        for (final Thread.State state : Thread.State.values()) {
+            states.put(state.name(), counts.getOrDefault(state, 0L));
         }
         return new SimpleTypes.SimpleJvmThreadMetrics(
                 threadBean.getPeakThreadCount(),

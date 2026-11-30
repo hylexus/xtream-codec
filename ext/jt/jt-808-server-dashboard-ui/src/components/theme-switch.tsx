@@ -1,23 +1,16 @@
-import { Switch, useTheme } from "@heroui/react";
+import { Switch } from "@heroui/react";
+import { useTranslation } from "react-i18next";
 
 import { LuMoonIcon, LuSunIcon } from "@/components/icons.tsx";
-
-function resolveUiTheme(theme: string) {
-  if (theme === "system") {
-    return window.matchMedia("(prefers-color-scheme: dark)").matches
-      ? "dark"
-      : "light";
-  }
-
-  return theme === "dark" ? "dark" : "light";
-}
+import { useDashboardTheme } from "@/hooks/use-dashboard-theme.ts";
 
 export const ThemeSwitch = () => {
-  const { theme, setTheme } = useTheme("dark");
-  const resolved = resolveUiTheme(theme);
+  const { t } = useTranslation();
+  const { resolved, setTheme } = useDashboardTheme();
 
   return (
     <Switch
+      aria-label={t("app.lightTheme")}
       isSelected={resolved === "light"}
       size="lg"
       onChange={(isSelected) => {

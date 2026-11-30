@@ -1,22 +1,11 @@
 import { Group, SelectedDumpContext, ThreadState } from "./types.ts";
 
-/** Backend: yyyy-MM-dd HH:mm:ss.SSS (GMT+8) */
+// 线程转储接口返回没有偏移量的 LocalDateTime，沿用时间轴的本地墙钟时间。
 export const parseDumpTime = (time: string): number => {
-  const iso = time.includes("T") ? time : time.replace(" ", "T");
+  const iso = time.replace(" ", "T");
   const ms = Date.parse(iso);
 
   return Number.isNaN(ms) ? Date.parse(time) : ms;
-};
-
-export const formatDumpTimeLabel = (time: string) => {
-  const ms = parseDumpTime(time);
-
-  if (Number.isNaN(ms)) {
-    return time;
-  }
-  const d = new Date(ms);
-
-  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}:${String(d.getSeconds()).padStart(2, "0")}`;
 };
 
 export const dumpSegmentKey = (

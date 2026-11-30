@@ -19,7 +19,7 @@ type DashboardNavItem = {
   name: string;
   href: string;
   icon: typeof LuGaugeIcon;
-  keywords?: string[];
+  keywords?: string;
 };
 
 type DashboardNavGroup = {
@@ -37,7 +37,7 @@ export const dashboardPaths = {
 } as const;
 
 export const siteConfig = {
-  name: "JT/T 808 控制台",
+  name: "app.name",
   description: "查看 JT/T 808 服务的在线会话与运行指标，调试报文编解码。",
   user: {
     name: "管理员",
@@ -53,69 +53,74 @@ export const siteConfig = {
     {
       items: [
         {
-          name: "仪表盘",
+          name: "nav.dashboard",
           href: "/dashboard",
           icon: LuGaugeIcon,
-          keywords: ["首页", "概览"],
+          keywords: "nav.dashboardKeywords",
         },
       ],
     },
     {
-      label: "运行监控",
+      label: "nav.monitoring",
       items: [
         {
-          name: "指令会话",
+          name: "nav.instruction",
           href: dashboardPaths.instructionSessions,
           icon: LuCableIcon,
-          keywords: ["终端", "指令服务客户端", "指令服务在线会话"],
+          keywords: "nav.instructionKeywords",
         },
         {
-          name: "附件会话",
+          name: "nav.attachment",
           href: dashboardPaths.attachmentSessions,
           icon: LuPaperclipIcon,
-          keywords: ["终端", "附件服务客户端", "附件服务在线会话"],
+          keywords: "nav.attachmentKeywords",
         },
         {
-          name: "事件订阅",
+          name: "nav.subscribers",
           href: dashboardPaths.subscribers,
           icon: LuRadioIcon,
-          keywords: ["事件", "订阅方", "数据订阅"],
+          keywords: "nav.subscriberKeywords",
         },
         {
-          name: "调度器指标",
+          name: "nav.schedulers",
           href: dashboardPaths.schedulers,
           icon: LuChartSimpleIcon,
-          keywords: ["线程", "线程池"],
+          keywords: "nav.schedulerKeywords",
         },
         {
-          name: "线程转储",
+          name: "nav.threadDumps",
           href: dashboardPaths.threadDumps,
           icon: LuFileStackIcon,
         },
       ],
     },
     {
-      label: "开发与配置",
+      label: "nav.development",
       items: [
         {
-          name: "请求映射",
+          name: "nav.mappings",
           href: dashboardPaths.requestMappings,
           icon: LuWorkflowIcon,
         },
         {
-          name: "编解码器",
+          name: "nav.codecs",
           href: "/codec-metadata",
           icon: LuBinaryIcon,
-          keywords: ["编码", "解码"],
+          keywords: "nav.codecKeywords",
         },
         {
-          name: "类元数据",
+          name: "nav.beans",
           href: "/bean-metadata",
           icon: LuCubesIcon,
-          keywords: ["类元信息"],
+          keywords: "nav.beanKeywords",
         },
-        { name: "编解码调试", href: "/debug", icon: LuBugIcon },
-        { name: "服务配置", href: "/configuration", icon: LuGearIcon },
+        {
+          name: "nav.debug",
+          href: "/debug",
+          icon: LuBugIcon,
+          keywords: "nav.debugKeywords",
+        },
+        { name: "nav.configuration", href: "/configuration", icon: LuGearIcon },
       ],
     },
   ] satisfies DashboardNavGroup[],

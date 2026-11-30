@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Chip } from "@heroui/react";
 import clsx from "clsx";
 
@@ -29,6 +30,7 @@ export const TraceNodeView = ({
   onSelectNode: (node: CodecTraceNode) => void;
   onToggleNode: (node: CodecTraceNode) => void;
 }) => {
+  const { t } = useTranslation();
   const tone = kindTone(node.kind);
   const isSelected = selectedNodeId === node.id;
   const isError = node.status === "ERROR";
@@ -106,7 +108,7 @@ export const TraceNodeView = ({
                 size="sm"
                 variant="soft"
               >
-                编解码失败
+                {t("debug.codecFailure")}
               </Chip>
             ) : (
               <span
@@ -137,10 +139,12 @@ export const TraceNodeView = ({
         </button>
         {hasChildren ? (
           <button
-            aria-label={isExpanded ? "折叠节点" : "展开节点"}
+            aria-label={
+              isExpanded ? t("debug.collapseNode") : t("debug.expandNode")
+            }
             className="absolute top-1/2 z-10 grid size-4 -translate-y-1/2 place-items-center rounded text-muted transition-colors hover:bg-background hover:text-foreground"
             style={{ left: depth * 14 + 2 }}
-            title={isExpanded ? "折叠节点" : "展开节点"}
+            title={isExpanded ? t("debug.collapseNode") : t("debug.expandNode")}
             type="button"
             onClick={() => onToggleNode(node)}
           >

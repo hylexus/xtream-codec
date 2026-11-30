@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import {
   Autocomplete,
   Button,
@@ -13,6 +14,7 @@ import { getDashboardNavigation } from "@/config/site.ts";
 import { ServerInfo } from "@/types";
 
 export function QuickNavigation({ onNavigate }: { onNavigate: () => void }) {
+  const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
   const navigate = useNavigate();
   const { config } = useRouteLoaderData("root") as { config: ServerInfo };
@@ -20,12 +22,12 @@ export function QuickNavigation({ onNavigate }: { onNavigate: () => void }) {
     input?.focus({ preventScroll: true });
   }, []);
   const pages = getDashboardNavigation(config.jt808ServerConfig).flatMap(
-    ({ items }) => items,
+    ({ items }) => items.map((item) => ({ ...item, name: t(item.name) })),
   );
   const searchText = new Map(
     pages.map(({ href, name, keywords }) => [
       href,
-      [name, href, ...(keywords ?? [])].join(" ").toLowerCase(),
+      [name, href, keywords ? t(keywords) : ""].join(" ").toLowerCase(),
     ]),
   );
 
@@ -56,7 +58,7 @@ export function QuickNavigation({ onNavigate }: { onNavigate: () => void }) {
       <Button
         isIconOnly
         aria-keyshortcuts="Meta+K Control+K"
-        aria-label="快速跳转"
+        aria-label={t("nav.quick")}
         className="shrink-0"
         size="sm"
         variant="ghost"
@@ -71,7 +73,7 @@ export function QuickNavigation({ onNavigate }: { onNavigate: () => void }) {
         <Modal.Container placement="top" scroll="inside">
           <Modal.Dialog className="max-w-lg gap-3 border border-separator p-4 sm:mt-16 sm:p-5">
             <Modal.Heading className="pr-8 text-base font-semibold">
-              快速跳转
+              {t("nav.quick")}
             </Modal.Heading>
             <Autocomplete.Filter
               filter={(_name, inputValue, node) => {
@@ -86,7 +88,7 @@ export function QuickNavigation({ onNavigate }: { onNavigate: () => void }) {
             >
               <SearchField
                 fullWidth
-                aria-label="跳转到页面"
+                aria-label={t("nav.jump")}
                 className="shrink-0"
                 variant="secondary"
                 onKeyDown={(event) => {
@@ -104,17 +106,17 @@ export function QuickNavigation({ onNavigate }: { onNavigate: () => void }) {
                   <SearchField.SearchIcon />
                   <SearchField.Input
                     ref={focusSearch}
-                    placeholder="跳转到页面…"
+                    placeholder={t("nav.jumpPlaceholder")}
                   />
                 </SearchField.Group>
               </SearchField>
               <ListBox
-                aria-label="可用页面"
+                aria-label={t("nav.availablePages")}
                 className="min-h-0 overflow-y-auto"
                 items={pages}
                 renderEmptyState={() => (
                   <p className="px-2 py-4 text-center text-sm text-muted">
-                    未找到匹配的页面
+                    {t("nav.noMatch")}
                   </p>
                 )}
               >
@@ -139,7 +141,7 @@ export function QuickNavigation({ onNavigate }: { onNavigate: () => void }) {
                 )}
               </ListBox>
             </Autocomplete.Filter>
-            <Modal.CloseTrigger aria-label="关闭快速跳转" />
+            <Modal.CloseTrigger aria-label={t("nav.closeQuick")} />
           </Modal.Dialog>
         </Modal.Container>
       </Modal.Backdrop>

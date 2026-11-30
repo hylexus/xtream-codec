@@ -1,4 +1,5 @@
-import { Chip, Popover } from "@heroui/react";
+import { useTranslation } from "react-i18next";
+import { Chip, Popover, useLocale } from "@heroui/react";
 import clsx from "clsx";
 import { ArrowUpRight, Paperclip, RadioTower } from "lucide-react";
 
@@ -9,18 +10,14 @@ import {
   dashboardMetricSuccess,
   dashboardValue,
 } from "@/components/ui/dashboard-typography.tsx";
+import { formatNumber } from "@/i18n/format.ts";
 import {
   Metrics,
   ServerInfo,
   TcpServerProperties,
   UdpServerProperties,
 } from "@/types";
-import {
-  CHANNEL_METRIC_ROWS,
-  channelShortLabel,
-  formatMetric,
-  sliceForKey,
-} from "@/utils/dashboard-metrics.ts";
+import { CHANNEL_METRIC_ROWS, sliceForKey } from "@/utils/dashboard-metrics.ts";
 
 type ChannelMetricCellProps = {
   session: (typeof CHANNEL_METRIC_ROWS)[number]["session"];
@@ -39,13 +36,19 @@ function ChannelMetricCell({
   requestTotal,
   requestDetails,
 }: ChannelMetricCellProps) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
   const { protocolType, serverKey } = session;
   const isTcp = protocolType === "TCP";
   const isInstruction = serverKey === "instructionServer";
   const color = isTcp ? CHART_TCP : CHART_UDP;
   const valueColor = isTcp ? "text-accent" : dashboardMetricSuccess;
   const Icon = isInstruction ? RadioTower : Paperclip;
-  const label = channelShortLabel(session);
+  const role = t(
+    isInstruction ? "dashboard.instruction" : "dashboard.attachment",
+  );
+  const label = `${protocolType} · ${role}`;
+  const requestCount = formatNumber(locale, requestTotal);
 
   return (
     <article
@@ -66,7 +69,7 @@ function ChannelMetricCell({
         >
           <Icon className="size-3.5 sm:size-4" />
         </span>
-        <h3 className={dashboardLabel}>{isInstruction ? "指令" : "附件"}</h3>
+        <h3 className={dashboardLabel}>{role}</h3>
         <Chip
           className="ml-auto px-1.5 font-mono text-[10px] font-semibold sm:px-2 sm:text-xs"
           color={isTcp ? "accent" : "success"}
@@ -84,33 +87,42 @@ function ChannelMetricCell({
           )}
         >
           <span className={current == null ? "text-muted" : valueColor}>
-            {formatMetric(current)}
+            {formatNumber(locale, current)}
           </span>
-          <span className="ml-1 text-xs font-normal text-muted">会话</span>
+          <span className="ml-1 text-xs font-normal text-muted">
+            {t("dashboard.sessions")}
+          </span>
         </p>
         {transport?.enabled === false ? (
-          <span className="text-xs text-muted">未启用</span>
+          <span className="text-xs text-muted">{t("dashboard.disabled")}</span>
         ) : transport?.port != null ? (
           <span
             className="text-xs whitespace-nowrap text-muted"
-            title="配置端口"
+            title={t("dashboard.configuredPort")}
           >
-            端口 <span className="font-mono">{transport.port}</span>
+            {t("common.port")}{" "}
+            <span className="font-mono">{transport.port}</span>
           </span>
         ) : null}
       </div>
       <div className="mt-2 flex flex-col items-start gap-y-0.5 border-t border-separator pt-2 text-xs tabular-nums text-muted sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-2">
-        <span className="wrap-anywhere">峰值 {formatMetric(max)}</span>
+        <span className="wrap-anywhere">
+          {t("dashboard.peakValue", { value: formatNumber(locale, max) })}
+        </span>
         {requestTotal != null && requestTotal > 0 ? (
           <Popover>
             <Popover.Trigger>
               <button
-                aria-label={`${label} 请求明细，${formatMetric(requestTotal)} 条`}
+                aria-label={t("dashboard.requestDetailsCount", {
+                  label,
+                  count: requestTotal,
+                  value: requestCount,
+                })}
                 className="inline-flex max-w-full items-center gap-0.5 rounded-sm font-medium text-foreground underline-offset-2 hover:text-accent hover:underline focus-visible:outline-2 focus-visible:outline-focus"
                 type="button"
               >
                 <span className="min-w-0 wrap-anywhere">
-                  请求 {formatMetric(requestTotal)}
+                  {t("dashboard.requestValue", { value: requestCount })}
                 </span>
                 <ArrowUpRight
                   aria-hidden="true"
@@ -119,14 +131,17 @@ function ChannelMetricCell({
               </button>
             </Popover.Trigger>
             <Popover.Content className="w-[min(26rem,calc(100vw_-_1.5rem))] p-2">
-              <Popover.Dialog aria-label={`${label} 请求明细`} className="p-0">
+              <Popover.Dialog
+                aria-label={t("dashboard.requestDetails", { label })}
+                className="p-0"
+              >
                 <MsgMiniTable color={color} data={requestDetails} />
               </Popover.Dialog>
             </Popover.Content>
           </Popover>
         ) : (
           <span className="wrap-anywhere">
-            请求 {formatMetric(requestTotal)}
+            {t("dashboard.requestValue", { value: requestCount })}
           </span>
         )}
       </div>
@@ -141,10 +156,12 @@ export function ChannelMetricsCard({
   config: ServerInfo["jt808ServerConfig"];
   metrics: Metrics;
 }) {
+  const { t } = useTranslation();
+
   return (
     <section aria-labelledby="overview-channels">
       <h2 className="mb-2 px-1 text-sm font-semibold" id="overview-channels">
-        通道指标
+        {t("dashboard.channelMetrics")}
       </h2>
       <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4 xl:gap-4">
         {CHANNEL_METRIC_ROWS.map(({ session, request }) => {

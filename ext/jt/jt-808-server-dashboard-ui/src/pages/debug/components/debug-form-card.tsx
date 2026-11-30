@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import {
   Button,
   Chip,
@@ -88,6 +89,8 @@ export const DebugFormCard = ({
   onTerminalIdChange,
   onVersionChange,
 }: DebugFormCardProps) => {
+  const { t } = useTranslation();
+
   return (
     <DashboardCard className="z-20 h-auto! min-w-0 overflow-visible p-3 sm:p-4">
       <DashboardCardBody flush>
@@ -103,7 +106,7 @@ export const DebugFormCard = ({
             <div className="flex min-w-0 flex-col gap-1">
               <Label className="flex items-center gap-2 text-sm text-muted">
                 <span className="h-1.5 w-1.5 rounded-full bg-sky-500/75" />
-                方向
+                {t("debug.direction")}
               </Label>
               <Segment
                 selectedKey={mode}
@@ -111,10 +114,10 @@ export const DebugFormCard = ({
                   onModeChange(String(key) as DebugMode)
                 }
               >
-                <Segment.Item id="decode">解码</Segment.Item>
+                <Segment.Item id="decode">{t("debug.decode")}</Segment.Item>
                 <Segment.Item id="encode">
                   <Segment.Separator />
-                  编码
+                  {t("debug.encode")}
                 </Segment.Item>
               </Segment>
             </div>
@@ -142,7 +145,7 @@ export const DebugFormCard = ({
             >
               <Label className="flex items-center gap-2 text-sm text-muted">
                 <span className="h-1.5 w-1.5 rounded-full bg-violet-500/70" />
-                实体类型
+                {t("debug.entityType")}
               </Label>
               <div
                 className={clsx(
@@ -231,7 +234,7 @@ export const DebugFormCard = ({
                     ))
                   ) : (
                     <div className="px-3 py-6 text-sm text-muted">
-                      没有匹配的实体类型
+                      {t("debug.noEntityMatch")}
                     </div>
                   )}
                 </div>
@@ -241,7 +244,7 @@ export const DebugFormCard = ({
             {mode === "encode" ? (
               <>
                 <div className="flex min-w-0 flex-col gap-1">
-                  <Label className="text-muted">消息 ID</Label>
+                  <Label className="text-muted">{t("common.messageId")}</Label>
                   <div
                     className={clsx(
                       formControlClass,
@@ -259,7 +262,7 @@ export const DebugFormCard = ({
                   </div>
                 </div>
                 <DebugNumberField
-                  label="单包最大字节数"
+                  label={t("debug.maxPackageSize")}
                   minValue={25}
                   value={maxPackageSize}
                   onChange={onMaxPackageSizeChange}
@@ -271,11 +274,13 @@ export const DebugFormCard = ({
           {mode === "encode" ? (
             <fieldset className="rounded-xl border border-border/50 bg-background/20 px-3 pb-3 pt-1.5">
               <legend className="px-2 text-xs font-medium text-muted">
-                终端与控制
+                {t("debug.terminalAndControls")}
               </legend>
               <div className="grid gap-3 xl:grid-cols-[150px_minmax(260px,420px)_130px_160px_110px]">
                 <div className="flex min-w-0 flex-col gap-1">
-                  <Label className="text-muted">协议版本</Label>
+                  <Label className="text-muted">
+                    {t("common.protocolVersion")}
+                  </Label>
                   <Segment
                     className="min-h-11"
                     selectedKey={version}
@@ -294,17 +299,19 @@ export const DebugFormCard = ({
                     value={terminalId}
                     onChange={onTerminalIdChange}
                   >
-                    <Label className="text-muted">终端手机号</Label>
+                    <Label className="text-muted">
+                      {t("debug.phoneNumber")}
+                    </Label>
                     <Input className={formControlClass} />
                   </TextField>
                 </div>
                 <DebugNumberField
-                  label="流水号"
+                  label={t("debug.flowId")}
                   value={flowId}
                   onChange={onFlowIdChange}
                 />
                 <DebugNumberField
-                  label="保留位(消息头 bit15)"
+                  label={t("debug.headerReservedBit")}
                   maxValue={1}
                   minValue={0}
                   value={reversedBit15InHeader}
@@ -312,7 +319,7 @@ export const DebugFormCard = ({
                 />
                 <DebugNumberField
                   isDisabled
-                  label="加密类型"
+                  label={t("debug.encryptionType")}
                   value={0}
                   onChange={() => {}}
                 />
@@ -325,7 +332,7 @@ export const DebugFormCard = ({
               <div className="flex min-w-0 flex-col gap-1">
                 <Label className="flex items-center gap-2 text-sm text-muted">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-500/75" />
-                  报文 HEX
+                  {t("debug.packetHex")}
                 </Label>
                 <TextArea
                   fullWidth
@@ -347,7 +354,7 @@ export const DebugFormCard = ({
                   onPress={onResetSample}
                 >
                   <LuResetIcon size={14} />
-                  重置示例
+                  {t("debug.resetSample")}
                 </Button>
                 <Button
                   className="h-11 w-full"
@@ -355,7 +362,7 @@ export const DebugFormCard = ({
                   onPress={onRun}
                 >
                   {loading ? <Spinner size="sm" /> : null}
-                  解码
+                  {t("debug.decode")}
                 </Button>
               </div>
             </div>
@@ -364,7 +371,7 @@ export const DebugFormCard = ({
               <div className="flex min-w-0 flex-col gap-1">
                 <Label className="flex items-center gap-2 text-sm text-muted">
                   <span className="h-1.5 w-1.5 rounded-full bg-amber-500/75" />
-                  消息体 JSON
+                  {t("debug.bodyJson")}
                 </Label>
                 <JsonEditor
                   minHeight="6rem"
@@ -380,7 +387,7 @@ export const DebugFormCard = ({
                   onPress={onResetSample}
                 >
                   <LuResetIcon size={14} />
-                  重置示例
+                  {t("debug.resetSample")}
                 </Button>
                 <Button
                   className="h-11 w-full"
@@ -388,7 +395,7 @@ export const DebugFormCard = ({
                   onPress={onRun}
                 >
                   {loading ? <Spinner size="sm" /> : null}
-                  编码
+                  {t("debug.encode")}
                 </Button>
               </div>
             </div>

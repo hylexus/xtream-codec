@@ -49,9 +49,18 @@ export const getEntityOptionSearchText = (item: CodecDebugEntityOption) => {
     .join(" ");
 };
 
-export const requireIntegerField = (value: number, label: string) => {
+export class DebugInputError extends Error {
+  constructor(
+    readonly key: string,
+    readonly fieldKey?: string,
+  ) {
+    super(key);
+  }
+}
+
+export const requireIntegerField = (value: number, fieldKey: string) => {
   if (!Number.isInteger(value)) {
-    throw new Error(`${label} 必须是整数`);
+    throw new DebugInputError("debug.integerRequired", fieldKey);
   }
 
   return value;

@@ -1,9 +1,13 @@
-import { Button, Chip, Popover, Tooltip } from "@heroui/react";
+import type { TFunction } from "i18next";
+
+import { useTranslation } from "react-i18next";
+import { Button, Chip, Popover, Tooltip, useLocale } from "@heroui/react";
 import { Braces, RefreshCw } from "lucide-react";
 import { Key, useState } from "react";
 
 import { PageSection } from "@/components/page-header.tsx";
 import { DataTable, DataTableColumn } from "@/components/ui/data-table.tsx";
+import { formatServerTime } from "@/i18n/format.ts";
 import { usePageList } from "@/hooks/use-page-list.ts";
 
 type Subscriber = {
@@ -14,10 +18,10 @@ type Subscriber = {
 };
 
 const columns: DataTableColumn<Subscriber>[] = [
-  { key: "id", label: "订阅 ID", isRowHeader: true, width: "16.5rem" },
-  { key: "interestedEvents", label: "订阅事件", width: "15rem" },
-  { key: "metadata", label: "元数据" },
-  { key: "createdAt", label: "创建时间", width: "11rem" },
+  { key: "id", label: "subscriber.id", isRowHeader: true, width: "16.5rem" },
+  { key: "interestedEvents", label: "subscriber.events", width: "15rem" },
+  { key: "metadata", label: "common.metadata" },
+  { key: "createdAt", label: "common.createdAt", width: "11rem" },
 ];
 
 function SubscriberMetadata({
@@ -25,6 +29,8 @@ function SubscriberMetadata({
 }: {
   metadata: Subscriber["metadata"];
 }) {
+  const { t } = useTranslation();
+
   if (!metadata || Object.keys(metadata).length === 0) {
     return <span className="text-muted">—</span>;
   }
@@ -51,7 +57,7 @@ function SubscriberMetadata({
         <Popover.Trigger>
           <Button
             isIconOnly
-            aria-label="查看完整元数据"
+            aria-label={t("subscriber.viewMetadata")}
             className="size-7 shrink-0 text-muted hover:text-foreground"
             size="sm"
             variant="ghost"
@@ -61,7 +67,7 @@ function SubscriberMetadata({
         </Popover.Trigger>
         <Popover.Content className="w-[min(28rem,90vw)]">
           <Popover.Dialog>
-            <Popover.Heading>元数据</Popover.Heading>
+            <Popover.Heading>{t("common.metadata")}</Popover.Heading>
             <pre className="mt-2 max-h-72 overflow-auto rounded-lg bg-background-secondary p-3 text-xs wrap-anywhere whitespace-pre-wrap">
               {JSON.stringify(metadata, null, 2)}
             </pre>
@@ -72,7 +78,12 @@ function SubscriberMetadata({
   );
 }
 
-function renderSubscriberCell(item: Subscriber, columnKey: Key) {
+function renderSubscriberCell(
+  item: Subscriber,
+  columnKey: Key,
+  t: TFunction,
+  locale: string,
+) {
   switch (columnKey) {
     case "id":
       return (
@@ -92,7 +103,7 @@ function renderSubscriberCell(item: Subscriber, columnKey: Key) {
               className="max-w-full"
               color={event.code === -1 ? "accent" : "default"}
               size="sm"
-              title={`事件代码 ${event.code}`}
+              title={t("subscriber.eventCode", { code: event.code })}
               variant="soft"
             >
               <span className="block truncate">
@@ -109,7 +120,7 @@ function renderSubscriberCell(item: Subscriber, columnKey: Key) {
     case "createdAt":
       return (
         <span className="text-sm whitespace-nowrap tabular-nums">
-          {item.createdAt?.replace(/\.\d{3}$/, "") || "—"}
+          {item.createdAt ? formatServerTime(locale, item.createdAt) : "—"}
         </span>
       );
     default:
@@ -118,6 +129,8 @@ function renderSubscriberCell(item: Subscriber, columnKey: Key) {
 }
 
 export const SubscribePage = () => {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
   const [pageSize, setPageSize] = useState(10);
   const {
     setPage,
@@ -142,7 +155,7 @@ export const SubscribePage = () => {
         stickyHeader
         actions={
           <Button
-            aria-label="刷新订阅列表"
+            aria-label={t("subscriber.refresh")}
             className="h-8 shrink-0 gap-1.5 px-2.5 text-xs"
             isPending={isValidating}
             size="sm"
@@ -153,12 +166,15 @@ export const SubscribePage = () => {
               aria-hidden="true"
               className={isValidating ? "motion-safe:animate-spin" : undefined}
             />
-            刷新
+            {t("common.refresh")}
           </Button>
         }
-        ariaLabel="事件订阅列表"
-        columns={columns}
-        emptyMessage="暂无订阅"
+        ariaLabel={t("subscriber.list")}
+        columns={columns.map((column) => ({
+          ...column,
+          label: t(column.label),
+        }))}
+        emptyMessage={t("subscriber.empty")}
         fixedLayoutMinWidth="52rem"
         items={items}
         loadFailure={
@@ -174,7 +190,9 @@ export const SubscribePage = () => {
         page={page}
         pageSize={pageSize}
         pages={pages}
-        renderCell={renderSubscriberCell}
+        renderCell={(item, columnKey) =>
+          renderSubscriberCell(item, columnKey, t, locale)
+        }
         tableRootProps={{
           variant: "primary",
           className: "[&_[data-slot=table-cell]]:py-1.5",

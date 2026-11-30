@@ -12,6 +12,8 @@ import {
 import { Group } from "./types.ts";
 import { getOrderedDumpTimes, parseDumpTime } from "./utils.ts";
 
+import { formatDateTime } from "@/i18n/format.ts";
+
 export type BarGeometry = { x: number; width: number };
 
 export type TimelineScaleConfig = {
@@ -28,20 +30,17 @@ export type TimelineScaleConfig = {
   gridXs: number[];
 };
 
-const formatMsTick = (ms: number) => {
-  const d = new Date(ms);
+const formatMsTick = (locale: string, time: number) =>
+  formatDateTime(locale, time, { timeStyle: "medium" });
 
-  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}:${String(d.getSeconds()).padStart(2, "0")}`;
-};
-
-const formatBandTick = (time: string) => {
+const formatBandTick = (locale: string, time: string) => {
   const ms = parseDumpTime(time);
 
   if (Number.isNaN(ms)) {
     return time;
   }
 
-  return formatMsTick(ms);
+  return formatMsTick(locale, ms);
 };
 
 const axisSlotIds = (slotCount: number) =>
@@ -134,6 +133,7 @@ const buildContinuousBandScale = (domain: string[], plotWidth: number) => {
 };
 
 const buildSlotTimelineScale = (
+  locale: string,
   windowStartMs: number,
   groups: Group[],
   plotContainerWidth: number,
@@ -162,7 +162,7 @@ const buildSlotTimelineScale = (
     axisScale,
     gridXs: [],
     axisTickFormat: (slotId) =>
-      formatMsTick(windowStartMs + Number(slotId) * SLOT_MS),
+      formatMsTick(locale, windowStartMs + Number(slotId) * SLOT_MS),
     getBarGeometry: (time: string) => {
       const index = timeToIndex.get(time);
 
@@ -179,6 +179,7 @@ const buildSlotTimelineScale = (
 };
 
 export const buildTimelineScale = (
+  locale: string,
   windowStartMs: number,
   groups: Group[],
   plotContainerWidth: number,
@@ -189,6 +190,7 @@ export const buildTimelineScale = (
     const slotCount = resolveTimelineSlotCount(windowStartMs, allOrderedTimes);
 
     return buildSlotTimelineScale(
+      locale,
       windowStartMs,
       groups,
       plotContainerWidth,
@@ -216,7 +218,7 @@ export const buildTimelineScale = (
     windowEndMs: windowStartMs + slotCount * SLOT_MS,
     axisScale: scale,
     gridXs,
-    axisTickFormat: formatBandTick,
+    axisTickFormat: (time) => formatBandTick(locale, time),
     getBarGeometry: (time: string) => {
       const x = scale(time);
 

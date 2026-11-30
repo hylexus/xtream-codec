@@ -1,7 +1,26 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="dark" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      // 在应用加载前恢复已保存的主题，避免首屏闪烁。
+      try {
+        const savedTheme =
+          localStorage.getItem("jt808-dashboard.theme") ??
+          localStorage.getItem("heroui-theme");
+        if (
+          savedTheme === "light" ||
+          (savedTheme === "system" &&
+            !matchMedia("(prefers-color-scheme: dark)").matches)
+        ) {
+          const root = document.documentElement;
+          root.classList.replace("dark", "light");
+          root.dataset.theme = "light";
+        }
+      } catch {
+        // 存储受限时沿用页面的默认暗色主题。
+      }
+    </script>
     <link rel="icon" type="image/svg+xml" href="/logo.svg" />
     <meta
       name="viewport"

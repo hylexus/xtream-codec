@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Button } from "@heroui/react";
 import clsx from "clsx";
 import { BookOpen, FolderGit2, PanelLeftClose } from "lucide-react";
@@ -28,17 +29,18 @@ export const Sidebar = ({
   mobileOpen,
   onCloseMobile,
 }: SidebarProps) => {
+  const { t } = useTranslation();
   const { pathname } = useLocation();
   const { config } = useRouteLoaderData("root") as { config: ServerInfo };
   const currentPath = pathname.replace(/\/+$/, "") || "/";
   const compact = desktopCompact && !mobileOpen;
   const version = config.dependencies?.xtreamCodec?.version?.trim();
   const versionLabel =
-    version && version !== "Unknown" ? version : "· 版本未知";
+    version && version !== "Unknown" ? version : t("nav.unknownVersion");
 
   const groups = getDashboardNavigation(config.jt808ServerConfig);
 
-  const asideWidth = compact ? "w-[76px]" : "w-[260px] md:w-56";
+  const asideWidth = compact ? "w-[76px]" : "w-[260px] md:w-59";
 
   return (
     <aside
@@ -55,7 +57,7 @@ export const Sidebar = ({
       <div className="flex shrink-0 items-center justify-end gap-1 px-2 pt-3 md:hidden">
         <Button
           isIconOnly
-          aria-label="关闭菜单"
+          aria-label={t("nav.closeMenu")}
           className="text-muted hover:bg-background-tertiary hover:text-foreground"
           size="sm"
           variant="ghost"
@@ -68,11 +70,15 @@ export const Sidebar = ({
       <div
         className={clsx(
           "min-h-0 overflow-y-auto px-3 pt-2 pb-4 md:pb-6",
-          compact ? "md:px-2" : "md:px-4",
+          compact && "md:px-2",
         )}
       >
         <Link
-          aria-label={compact ? `返回 ${siteConfig.name}首页` : undefined}
+          aria-label={
+            compact
+              ? t("nav.homeLink", { name: t(siteConfig.name) })
+              : undefined
+          }
           className={clsx(
             "mb-3 flex w-full items-center gap-3 rounded-2xl px-2 py-1 ring-1 ring-black/5 transition-colors hover:bg-background-tertiary md:mb-2 dark:ring-0",
             compact ? "justify-center" : "",
@@ -90,7 +96,7 @@ export const Sidebar = ({
           {!compact ? (
             <div className="min-w-0 flex-1 text-left">
               <p className="truncate text-sm font-semibold text-foreground">
-                {siteConfig.name}
+                {t(siteConfig.name)}
               </p>
               <p className="text-xs wrap-anywhere text-muted">
                 Xtream Codec {versionLabel}
@@ -99,11 +105,11 @@ export const Sidebar = ({
           ) : null}
         </Link>
 
-        <nav aria-label="主导航" className="flex flex-col gap-2">
+        <nav aria-label={t("nav.main")} className="flex flex-col gap-2">
           {groups.map(({ label, items }) => (
             <div
               key={label ?? "dashboard"}
-              aria-label={label}
+              aria-label={label ? t(label) : undefined}
               className={clsx(
                 "flex flex-col gap-0.5",
                 label && compact && "border-t border-separator pt-2",
@@ -115,11 +121,12 @@ export const Sidebar = ({
                   aria-hidden="true"
                   className="px-3 py-1 text-xs font-medium text-muted"
                 >
-                  {label}
+                  {t(label)}
                 </p>
               ) : null}
-              {items.map(({ href, name, icon: Icon }) => {
+              {items.map(({ href, name: nameKey, icon: Icon }) => {
                 const active = pathMatches(currentPath, href);
+                const name = t(nameKey);
 
                 return (
                   <Link
@@ -159,37 +166,37 @@ export const Sidebar = ({
         >
           <ExternalLink
             unstyled
-            aria-label={compact ? "帮助与文档" : undefined}
+            aria-label={compact ? t("nav.docs") : undefined}
             className={clsx(
               "flex items-center gap-2 rounded-2xl px-3 py-2 text-sm text-muted transition-colors hover:bg-background-tertiary hover:text-foreground",
               compact ? "justify-center px-0" : "",
             )}
             href={siteConfig.links.docs}
-            title={compact ? "帮助与文档" : undefined}
+            title={compact ? t("nav.docs") : undefined}
           >
             <BookOpen
               aria-hidden="true"
               className="size-4 shrink-0"
               strokeWidth={1.75}
             />
-            {!compact ? <span>帮助与文档</span> : null}
+            {!compact ? <span>{t("nav.docs")}</span> : null}
           </ExternalLink>
           <ExternalLink
             unstyled
-            aria-label={compact ? "项目仓库" : undefined}
+            aria-label={compact ? t("nav.repository") : undefined}
             className={clsx(
               "flex items-center gap-2 rounded-2xl px-3 py-2 text-sm text-muted transition-colors hover:bg-background-tertiary hover:text-foreground",
               compact ? "justify-center px-0" : "",
             )}
             href={siteConfig.links.github}
-            title={compact ? "项目仓库" : undefined}
+            title={compact ? t("nav.repository") : undefined}
           >
             <FolderGit2
               aria-hidden="true"
               className="size-4 shrink-0"
               strokeWidth={1.75}
             />
-            {!compact ? <span>项目仓库</span> : null}
+            {!compact ? <span>{t("nav.repository")}</span> : null}
           </ExternalLink>
         </div>
       </div>

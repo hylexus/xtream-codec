@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { useLocale } from "@heroui/react";
 import { curveMonotoneX } from "@visx/curve";
 import { ParentSize } from "@visx/responsive";
 import {
@@ -20,16 +22,17 @@ import {
 } from "@/components/dashboard/chart-theme.ts";
 import { LegendDot } from "@/components/dashboard/chart-ui.tsx";
 import { ChartMiniStatProps } from "@/components/dashboard/dashboard-widgets.tsx";
-import {
-  formatMetric,
-  formatSampleTime,
-  OverviewSample,
-} from "@/utils/dashboard-metrics.ts";
+import { formatNumber } from "@/i18n/format.ts";
+import { formatSampleTime, OverviewSample } from "@/utils/dashboard-metrics.ts";
 
 const CHART_SERIES = {
   threads: [
-    { key: "live", label: "存活线程", color: THREAD_LIVE_COLOR },
-    { key: "daemon", label: "守护线程", color: THREAD_DAEMON_COLOR },
+    { key: "live", label: "dashboard.liveThreads", color: THREAD_LIVE_COLOR },
+    {
+      key: "daemon",
+      label: "dashboard.daemonThreads",
+      color: THREAD_DAEMON_COLOR,
+    },
   ],
   sessions: [
     { key: "tcp", label: "TCP", color: CHART_TCP },
@@ -38,7 +41,9 @@ const CHART_SERIES = {
 } as const;
 
 type TrendKind = keyof typeof CHART_SERIES;
-type TrendSeries = (typeof CHART_SERIES)[TrendKind][number];
+type TrendSeries = Omit<(typeof CHART_SERIES)[TrendKind][number], "label"> & {
+  label: string;
+};
 
 export function DashboardTrendCard({
   className,
@@ -53,8 +58,12 @@ export function DashboardTrendCard({
   stats?: ChartMiniStatProps[];
   title: string;
 }) {
+  const { t } = useTranslation();
   const [hidden, setHidden] = useState<TrendSeries["key"][]>([]);
-  const series = CHART_SERIES[kind];
+  const series: TrendSeries[] = CHART_SERIES[kind].map((item) => ({
+    ...item,
+    label: kind === "threads" ? t(item.label) : item.label,
+  }));
 
   return (
     <ChartCard
@@ -103,7 +112,7 @@ const tickLabelStyle = {
   letterSpacing: 0,
 };
 const chartMargin = { top: 8, right: 14, bottom: 30, left: 44 };
-const timeLabelWidth = 56;
+const timeLabelWidth = 76;
 const timeLabelGap = 10;
 const trendChartTheme = {
   ...lightTheme,
@@ -161,6 +170,8 @@ function DashboardTrendChart({
   samples: OverviewSample[];
   series: TrendSeries[];
 }) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
   const gradientId = useId();
   const stacked = kind === "sessions" && series.length === 2;
   const hasObservations = samples.some((sample) =>
@@ -175,7 +186,9 @@ function DashboardTrendChart({
         className="grid h-full place-items-center text-sm text-muted"
         role="status"
       >
-        {series.length === 0 ? "点击图例显示指标" : "等待采样数据"}
+        {series.length === 0
+          ? t("dashboard.showSeries")
+          : t("dashboard.waitingSamples")}
       </div>
     );
   }
@@ -213,7 +226,9 @@ function DashboardTrendChart({
               numTicks={4}
               orientation="left"
               tickFormat={(value) =>
-                Number.isInteger(value) ? formatMetric(Number(value)) : ""
+                Number.isInteger(value)
+                  ? formatNumber(locale, Number(value))
+                  : ""
               }
               tickLabelProps={tickLabelStyle}
             />
@@ -221,7 +236,7 @@ function DashboardTrendChart({
               hideAxisLine
               hideTicks
               orientation="bottom"
-              tickFormat={(value) => formatSampleTime(Number(value))}
+              tickFormat={(value) => formatSampleTime(locale, Number(value))}
               tickLabelProps={(value) => ({
                 ...tickLabelStyle,
                 textAnchor:
@@ -332,7 +347,7 @@ function DashboardTrendChart({
                 return (
                   <div className="min-w-28 text-xs tabular-nums" role="tooltip">
                     <p className="mb-1.5 text-muted">
-                      {formatSampleTime(sample.time)}
+                      {formatSampleTime(locale, sample.time)}
                     </p>
                     {series.map(({ key, color, label }) => (
                       <div
@@ -341,15 +356,15 @@ function DashboardTrendChart({
                       >
                         <LegendDot color={color} label={label} />
                         <span className="font-semibold">
-                          {formatMetric(sample[key])}
+                          {formatNumber(locale, sample[key])}
                         </span>
                       </div>
                     ))}
                     {stacked ? (
                       <div className="mt-1 flex justify-between border-t border-separator pt-1">
-                        <span>合计</span>
+                        <span>{t("common.total")}</span>
                         <span className="font-semibold">
-                          {formatMetric(sample.sessions)}
+                          {formatNumber(locale, sample.sessions)}
                         </span>
                       </div>
                     ) : null}

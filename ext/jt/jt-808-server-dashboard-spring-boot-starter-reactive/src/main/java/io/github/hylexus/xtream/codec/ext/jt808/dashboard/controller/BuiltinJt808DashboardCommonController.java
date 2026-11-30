@@ -17,6 +17,7 @@
 package io.github.hylexus.xtream.codec.ext.jt808.dashboard.controller;
 
 import io.github.hylexus.xtream.codec.ext.jt808.boot.properties.XtreamJt808ServerProperties;
+import io.github.hylexus.xtream.codec.ext.jt808.dashboard.boot.properties.XtreamJt808ServerDashboardProperties;
 import io.github.hylexus.xtream.codec.ext.jt808.dashboard.domain.vo.ServerInfoVo;
 import io.github.hylexus.xtream.codec.ext.jt808.dashboard.service.Jt808DashboardMappingService;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -37,23 +38,24 @@ public class BuiltinJt808DashboardCommonController {
 
     private final XtreamJt808ServerProperties serverProperties;
     private final Jt808DashboardMappingService dashboardMappingService;
-    private final boolean metricsHeatmapEnabled;
-
-    public BuiltinJt808DashboardCommonController(XtreamJt808ServerProperties serverProperties, Jt808DashboardMappingService dashboardMappingService) {
-        this(serverProperties, dashboardMappingService, false);
-    }
+    private final ServerInfoVo.DashboardFeatures dashboardFeatures;
 
     public BuiltinJt808DashboardCommonController(
-            XtreamJt808ServerProperties serverProperties, Jt808DashboardMappingService dashboardMappingService,
+            XtreamJt808ServerProperties serverProperties,
+            XtreamJt808ServerDashboardProperties dashboardProperties,
+            Jt808DashboardMappingService dashboardMappingService,
             boolean metricsHeatmapEnabled) {
         this.serverProperties = serverProperties;
         this.dashboardMappingService = dashboardMappingService;
-        this.metricsHeatmapEnabled = metricsHeatmapEnabled;
+
+        final XtreamJt808ServerDashboardProperties.Notice noticeProperties = dashboardProperties.getNotice();
+        final ServerInfoVo.DashboardNotice notice = new ServerInfoVo.DashboardNotice(noticeProperties.getStatus(), noticeProperties.getTitle(), noticeProperties.getContent());
+        this.dashboardFeatures = new ServerInfoVo.DashboardFeatures(metricsHeatmapEnabled, notice);
     }
 
     @GetMapping("/server-info")
     public ServerInfoVo serverInfo() {
-        return new ServerInfoVo(this.serverStartupTime, this.serverProperties, new ServerInfoVo.DashboardFeatures(this.metricsHeatmapEnabled));
+        return new ServerInfoVo(this.serverStartupTime, this.serverProperties, this.dashboardFeatures);
     }
 
     @GetMapping("/actuator/mappings")

@@ -1,5 +1,7 @@
+import type { TFunction } from "i18next";
 import type { TreeDataNode } from "antd";
 
+import { useTranslation } from "react-i18next";
 import { Tree, ConfigProvider } from "antd";
 import { FC } from "react";
 import clsx from "clsx";
@@ -11,22 +13,21 @@ import {
   LuHashtagIcon,
   LuQuoteRightIcon,
 } from "@/components/icons.tsx";
-import { Dic } from "@/types";
-const annotation: Dic = {
-  features: "功能开关",
-  requestLogger: "请求日志",
-  requestDispatcherScheduler:
-    "转发请求时使用指定的调度器(而不是上游默认的Reactor调度器)",
-  requestCombiner: "分包请求合并",
-  instructionServer: "指令服务器",
-  attachmentServer: "附件服务器",
-  schedulers: "Reactor调度器",
-  requestDispatcher: "和 features.requestDispatcherScheduler 相对应的配置",
-  nonBlockingHandler: "[非阻塞类型] 的处理器用到的调度器",
-  blockingHandler: "[阻塞类型] 的处理器用到的调度器",
-  eventPublisher: "[事件发布器] 用到的调度器",
-  customSchedulers: "[用户自定义] 调度器",
-};
+
+const annotatedKeys = new Set([
+  "features",
+  "requestLogger",
+  "requestDispatcherScheduler",
+  "requestCombiner",
+  "instructionServer",
+  "attachmentServer",
+  "schedulers",
+  "requestDispatcher",
+  "nonBlockingHandler",
+  "blockingHandler",
+  "eventPublisher",
+  "customSchedulers",
+]);
 const isObject = (val: unknown) => {
   return typeof val === "object" && val !== null;
 };
@@ -56,12 +57,18 @@ const valueIcon = (item: unknown) => {
 
   return <LuQuoteRightIcon className="text-small" />;
 };
-const generateData = (json: object, _preKey: string, page?: string) => {
+const generateData = (
+  json: object,
+  _preKey: string,
+  t: TFunction,
+  page?: string,
+) => {
   const tree: TreeDataNode[] = [];
 
   Object.keys(json).forEach((key, index) => {
     const item: unknown = (json as Record<string, unknown>)[key];
     const curKey = _preKey + "-" + index;
+    const annotation = annotatedKeys.has(key) ? t(`config.${key}`) : undefined;
 
     if (isObject(item)) {
       tree.push({
@@ -75,12 +82,12 @@ const generateData = (json: object, _preKey: string, page?: string) => {
             )}
           >
             <span>{key}</span>
-            {annotation[key] && (
-              <span className="text-small text-muted">{annotation[key]}</span>
+            {annotation && (
+              <span className="text-small text-muted">{annotation}</span>
             )}
           </div>
         ),
-        children: generateData(item as object, curKey, page),
+        children: generateData(item as object, curKey, t, page),
       });
     } else {
       tree.push({
@@ -101,7 +108,7 @@ const generateData = (json: object, _preKey: string, page?: string) => {
                 ? String(item)
                 : JSON.stringify(item)}
             </span>
-            {annotation[key] && <span>{annotation[key]}</span>}
+            {annotation && <span>{annotation}</span>}
           </div>
         ),
       });
@@ -116,10 +123,12 @@ export interface JSONPreviewProps {
   page?: string;
 }
 export const JsonPreview: FC<JSONPreviewProps> = ({ json, page }) => {
-  const treeData: TreeDataNode[] = generateData(json, "0", page);
+  const { t } = useTranslation();
+  const treeData = generateData(json, "0", t, page);
 
   return (
     <ConfigProvider
+      renderEmpty={() => t("common.noData")}
       theme={{
         token: {
           fontSize: 14,
@@ -131,6 +140,9 @@ export const JsonPreview: FC<JSONPreviewProps> = ({ json, page }) => {
       <Tree
         blockNode
         showIcon
+        aria-label={t(
+          page === "threads-metadata" ? "common.metadata" : "nav.configuration",
+        )}
         defaultExpandedKeys={["0-0", "0-1", "0-2", "0-3"]}
         selectable={false}
         showLine={page !== "threads"}

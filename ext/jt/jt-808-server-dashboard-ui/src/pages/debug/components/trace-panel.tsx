@@ -1,5 +1,7 @@
 import type { PointerEvent as ReactPointerEvent } from "react";
 
+import { useTranslation } from "react-i18next";
+import { useLocale } from "@heroui/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Chip, Tooltip } from "@heroui/react";
 import clsx from "clsx";
@@ -17,6 +19,7 @@ import { RawResultPanel } from "./raw-result-panel";
 import { TraceInspector } from "./trace-inspector";
 import { TraceNodeView } from "./trace-node-view";
 
+import { formatNumber } from "@/i18n/format.ts";
 import { LuCloneIcon } from "@/components/icons.tsx";
 import { DashboardCard } from "@/components/ui/dashboard-card.tsx";
 import { CodecTraceNode, CodecTraceView } from "@/types";
@@ -74,6 +77,8 @@ export const TracePanel = ({
   showRawResult?: boolean;
   traceTitle?: string;
 }) => {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
   const [selectedNodeId, setSelectedNodeId] = useState<string>();
   const [selectedByteOffset, setSelectedByteOffset] = useState<number>();
   const [autoScrollTraceTree, setAutoScrollTraceTree] = useState(true);
@@ -205,12 +210,14 @@ export const TracePanel = ({
   const selectedNode = selectedNodeId ? nodeMap.get(selectedNodeId) : undefined;
   const selectedRangeStart = selectedNode?.byteStart;
   const selectedRangeEnd = selectedNode?.byteEnd;
-  const selectedLabel = selectedNode ? getNodeLabel(selectedNode) : "无";
+  const selectedLabel = selectedNode
+    ? getNodeLabel(selectedNode)
+    : t("common.none");
   const selectedRange =
     selectedNode?.byteStart != null && selectedNode?.byteEnd != null
       ? `${selectedNode.byteStart}-${selectedNode.byteEnd}`
       : selectedByteOffset != null
-        ? `byte ${selectedByteOffset}`
+        ? t("debug.byteIndex", { index: selectedByteOffset })
         : "-";
   const selectedBytes = useMemo(() => {
     if (selectedRangeStart != null && selectedRangeEnd != null) {
@@ -364,13 +371,13 @@ export const TracePanel = ({
     return (
       <div className="flex shrink-0 items-center gap-2">
         {[
-          ["#ff5f57", "红色"],
-          ["#ffbd2e", "黄色"],
-          ["#28c840", "绿色"],
+          ["#ff5f57", t("debug.red")],
+          ["#ffbd2e", t("debug.yellow")],
+          ["#28c840", t("debug.green")],
         ].map(([color, name]) => (
           <button
             key={color}
-            aria-label={`${label}（${name}圆点）`}
+            aria-label={t("debug.legendDot", { label, name })}
             className="size-3.5 cursor-pointer rounded-full shadow-[inset_0_0_0_1px_rgb(0_0_0/0.16),inset_0_1px_0_rgb(255_255_255/0.35)] transition hover:brightness-110"
             style={{ backgroundColor: color }}
             type="button"
@@ -403,7 +410,7 @@ export const TracePanel = ({
                 {label ? `Trace Tree · ${label}` : "Trace Tree"}
               </div>
               <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-2 text-xs text-muted">
-                <span>当前选中</span>
+                <span>{t("debug.selected")}</span>
                 <span className="max-w-90 truncate font-mono text-foreground">
                   {selectedLabel}
                 </span>
@@ -422,21 +429,31 @@ export const TracePanel = ({
             )}
           >
             <TraceStat
-              label="方向"
+              label={t("debug.direction")}
               tone="primary"
-              value={currentTrace.direction}
+              value={t(
+                currentTrace.direction === "ENCODE"
+                  ? "debug.encode"
+                  : currentTrace.direction === "DECODE"
+                    ? "debug.decode"
+                    : "common.unknown",
+              )}
             />
-            <TraceStat label="节点" tone="secondary" value={nodes.length} />
             <TraceStat
-              label="字节"
+              label={t("debug.nodes")}
+              tone="secondary"
+              value={formatNumber(locale, nodes.length)}
+            />
+            <TraceStat
+              label={t("debug.bytes")}
               tone="success"
-              value={currentTrace.root?.byteEnd ?? "-"}
+              value={formatNumber(locale, currentTrace.root?.byteEnd)}
             />
             {currentTrace.diagnostics.length > 0 ? (
               <TraceStat
-                label="诊断"
+                label={t("debug.diagnostics")}
                 tone="danger"
-                value={currentTrace.diagnostics.length}
+                value={formatNumber(locale, currentTrace.diagnostics.length)}
               />
             ) : null}
           </div>
@@ -450,10 +467,10 @@ export const TracePanel = ({
           )}
         >
           <div className="sticky top-0 z-10 grid min-w-190 grid-cols-[minmax(240px,1.2fr)_116px_92px_minmax(180px,1fr)] gap-3 border-b border-border/60 bg-background-secondary/95 px-3 py-2 text-[11px] font-medium text-muted backdrop-blur">
-            <span>节点</span>
-            <span>类型</span>
-            <span>范围</span>
-            <span>值 / 处理器</span>
+            <span>{t("debug.nodes")}</span>
+            <span>{t("common.type")}</span>
+            <span>{t("debug.range")}</span>
+            <span>{t("debug.valueOrHandler")}</span>
           </div>
           {currentTrace.root ? (
             <TraceNodeView
@@ -464,7 +481,9 @@ export const TracePanel = ({
               onToggleNode={toggleNode}
             />
           ) : (
-            <div className="px-3 py-4 text-sm text-muted">暂无节点数据</div>
+            <div className="px-3 py-4 text-sm text-muted">
+              {t("debug.noNodes")}
+            </div>
           )}
         </div>
       </section>
@@ -485,7 +504,7 @@ export const TracePanel = ({
             Payload HEX
           </div>
           <div className="mt-0.5 text-xs text-muted">
-            点击字节定位字段，点击字段反向高亮字节
+            {t("debug.payloadHint")}
           </div>
         </div>
         <div className="flex items-center gap-3">
@@ -500,13 +519,13 @@ export const TracePanel = ({
               >
                 <LuCloneIcon size={14} />
                 {copyState === "copied"
-                  ? "已复制"
+                  ? t("debug.copied")
                   : copyState === "failed"
-                    ? "复制失败"
-                    : "复制报文"}
+                    ? t("debug.copyFailed")
+                    : t("debug.copyPacket")}
               </Button>
             </Tooltip.Trigger>
-            <Tooltip.Content>复制完整 Payload HEX</Tooltip.Content>
+            <Tooltip.Content>{t("debug.copyFullPayload")}</Tooltip.Content>
           </Tooltip>
           <button
             aria-checked={autoScrollTraceTree}
@@ -520,7 +539,7 @@ export const TracePanel = ({
             type="button"
             onClick={() => setAutoScrollTraceTree((enabled) => !enabled)}
           >
-            <span>自动滚动</span>
+            <span>{t("debug.autoScroll")}</span>
             <span
               className={clsx(
                 "relative h-4 w-8 rounded-full border transition-colors",
@@ -540,7 +559,7 @@ export const TracePanel = ({
             </span>
           </button>
           <Chip color="success" size="sm" variant="soft">
-            每行 16 字节
+            {t("debug.bytesPerRow")}
           </Chip>
         </div>
       </div>
@@ -623,7 +642,7 @@ export const TracePanel = ({
                                       ? "bg-accent text-accent-foreground"
                                       : "text-foreground hover:bg-background",
                                   )}
-                                  title={`byte ${index}`}
+                                  title={t("debug.byteIndex", { index: index })}
                                   type="button"
                                   onClick={() => selectByte(index)}
                                 >
@@ -664,9 +683,7 @@ export const TracePanel = ({
           <div className="text-sm font-medium">{traceTitle}</div>
         ) : null}
         <p className="rounded-lg bg-background-secondary px-4 py-8 text-center text-sm text-muted">
-          {result == null
-            ? "运行编解码后在这里查看 Trace"
-            : "本次操作没有返回 Trace"}
+          {result == null ? t("debug.tracePrompt") : t("debug.noTrace")}
         </p>
         {result != null ? <RawResultPanel result={result} /> : null}
       </DashboardCard>
@@ -680,12 +697,14 @@ export const TracePanel = ({
           <div className="flex min-w-0 items-center gap-3">
             <Tooltip>
               <Tooltip.Trigger>
-                {renderMacWindowControls("maximize", "最大化 Trace 视图")}
+                {renderMacWindowControls("maximize", t("debug.maximizeTrace"))}
               </Tooltip.Trigger>
-              <Tooltip.Content>最大化 Trace 视图</Tooltip.Content>
+              <Tooltip.Content>{t("debug.maximizeTrace")}</Tooltip.Content>
             </Tooltip>
             <div className="flex min-w-0 items-baseline gap-3">
-              <div className="shrink-0 text-sm font-semibold">Trace 视图</div>
+              <div className="shrink-0 text-sm font-semibold">
+                {t("debug.traceView")}
+              </div>
               <div className="truncate font-mono text-xs text-muted">
                 {traceTitle}
               </div>
@@ -717,10 +736,10 @@ export const TracePanel = ({
           <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-border/70 bg-background shadow-[0_30px_120px_-60px_rgb(0_0_0/0.95)]">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 bg-background-secondary/70 px-4 py-3">
               <div className="flex min-w-0 items-center gap-3">
-                {renderMacWindowControls("close", "关闭 Trace 视图")}
+                {renderMacWindowControls("close", t("debug.closeTrace"))}
                 <div className="flex min-w-0 items-baseline gap-3">
                   <div className="shrink-0 text-sm font-semibold">
-                    Trace 视图
+                    {t("debug.traceView")}
                   </div>
                   <div className="truncate font-mono text-xs text-muted">
                     {traceTitle}
@@ -729,18 +748,28 @@ export const TracePanel = ({
               </div>
               <div className="flex items-center gap-2">
                 <Chip color="default" size="sm" variant="soft">
-                  Esc 退出
+                  {t("debug.escape")}
                 </Chip>
                 <TraceStat
-                  label="方向"
+                  label={t("debug.direction")}
                   tone="primary"
-                  value={trace.direction}
+                  value={t(
+                    trace.direction === "ENCODE"
+                      ? "debug.encode"
+                      : trace.direction === "DECODE"
+                        ? "debug.decode"
+                        : "common.unknown",
+                  )}
                 />
-                <TraceStat label="节点" tone="secondary" value={nodes.length} />
                 <TraceStat
-                  label="字节"
+                  label={t("debug.nodes")}
+                  tone="secondary"
+                  value={formatNumber(locale, nodes.length)}
+                />
+                <TraceStat
+                  label={t("debug.bytes")}
                   tone="success"
-                  value={trace.root?.byteEnd ?? "-"}
+                  value={formatNumber(locale, trace.root?.byteEnd)}
                 />
               </div>
             </div>
@@ -756,7 +785,7 @@ export const TracePanel = ({
                 {renderTraceTreeSection(true)}
               </div>
               <button
-                aria-label="拖动调整分栏宽度"
+                aria-label={t("debug.resizeTrace")}
                 className="group flex cursor-col-resize items-stretch justify-center px-1"
                 type="button"
                 onPointerDown={startFullscreenResize}

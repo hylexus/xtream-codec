@@ -4,15 +4,18 @@ import {
   Drawer,
   ScrollShadow,
   useOverlayState,
+  useLocale,
 } from "@heroui/react";
+import { useTranslation } from "react-i18next";
 import clsx from "clsx";
 import { useEffect, useMemo, useState } from "react";
 import { X } from "lucide-react";
 
 import { THREAD_STATE_STYLES } from "./constants.ts";
 import { DumpInfo, SelectedDumpContext, StackFrame } from "./types.ts";
-import { formatDumpTimeLabel } from "./utils.ts";
+import { parseDumpTime } from "./utils.ts";
 
+import { formatDateTime, formatNumber } from "@/i18n/format.ts";
 import { subtitle } from "@/components/primitives.ts";
 
 const frameLocation = (frame: StackFrame) => {
@@ -50,45 +53,58 @@ export function StackTraceView({ frames }: { frames: StackFrame[] }) {
 }
 
 function ThreadMeta({ dump }: { dump: DumpInfo }) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+
   return (
     <div className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm">
       <div>
-        <span className="text-muted">Thread ID: </span>
+        <span className="text-muted">{t("dump.threadId")} </span>
         <span className="text-foreground">{dump.threadId}</span>
       </div>
       <div>
-        <span className="text-muted">Priority: </span>
+        <span className="text-muted">{t("dump.priority")} </span>
         <span className="text-foreground">{dump.priority}</span>
       </div>
       <div>
-        <span className="text-muted">Daemon: </span>
-        <span className="text-foreground">{dump.daemon ? "Yes" : "No"}</span>
+        <span className="text-muted">{t("dump.daemon")} </span>
+        <span className="text-foreground">
+          {t(dump.daemon ? "common.yes" : "common.no")}
+        </span>
       </div>
       <div>
-        <span className="text-muted">Blocked Count: </span>
-        <span className="text-foreground">{dump.blockedCount}</span>
+        <span className="text-muted">{t("dump.blockedCount")} </span>
+        <span className="text-foreground">
+          {formatNumber(locale, dump.blockedCount)}
+        </span>
       </div>
       <div>
-        <span className="text-muted">Blocked Time: </span>
-        <span className="text-foreground">{dump.blockedTime}</span>
+        <span className="text-muted">{t("dump.blockedTime")} </span>
+        <span className="text-foreground">
+          {formatNumber(locale, dump.blockedTime)}
+        </span>
       </div>
       <div>
-        <span className="text-muted">Waited Count: </span>
-        <span className="text-foreground">{dump.waitedCount}</span>
+        <span className="text-muted">{t("dump.waitedCount")} </span>
+        <span className="text-foreground">
+          {formatNumber(locale, dump.waitedCount)}
+        </span>
       </div>
       <div>
-        <span className="text-muted">Waited Time: </span>
-        <span className="text-foreground">{dump.waitedTime}</span>
+        <span className="text-muted">{t("dump.waitedTime")} </span>
+        <span className="text-foreground">
+          {formatNumber(locale, dump.waitedTime)}
+        </span>
       </div>
       {dump.lockName && (
         <div className="col-span-2">
-          <span className="text-muted">Lock: </span>
+          <span className="text-muted">{t("dump.lock")} </span>
           <span className="text-foreground">{dump.lockName}</span>
         </div>
       )}
       {dump.lockOwnerName && (
         <div className="col-span-2">
-          <span className="text-muted">Lock Owner: </span>
+          <span className="text-muted">{t("dump.lockOwner")} </span>
           <span className="text-foreground">
             {dump.lockOwnerName} (ID: {dump.lockOwnerId})
           </span>
@@ -111,6 +127,8 @@ export function DumpDetailDrawer({
   onOpenChange,
   onThreadHover,
 }: DumpDetailDrawerProps) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
   const drawerState = useOverlayState({ isOpen, onOpenChange });
   const [activeThreadName, setActiveThreadName] = useState<string | null>(null);
 
@@ -140,10 +158,12 @@ export function DumpDetailDrawer({
             <Drawer.Header className="flex items-start justify-between gap-4 border-b border-border pb-4">
               <div className="min-w-0 space-y-2">
                 <h2 className={subtitle({ class: "text-lg" })}>
-                  Thread Dump
+                  {t("dump.details")}
                   {context && (
                     <span className="ml-2 font-mono text-base font-normal text-muted-foreground">
-                      {formatDumpTimeLabel(context.time)}
+                      {formatDateTime(locale, parseDumpTime(context.time), {
+                        timeStyle: "medium",
+                      })}
                     </span>
                   )}
                 </h2>
@@ -157,18 +177,20 @@ export function DumpDetailDrawer({
                         color: stateStyle.textColor,
                       }}
                     >
-                      {context.threadState}
+                      {t(`dump.state.${context.threadState}`)}
                     </Chip>
                     <span>
-                      {context.threads.length} thread
-                      {context.threads.length === 1 ? "" : "s"} in this state
+                      {t("dump.inState", {
+                        count: context.threads.length,
+                        value: formatNumber(locale, context.threads.length),
+                      })}
                     </span>
                   </div>
                 )}
               </div>
               <Button
                 isIconOnly
-                aria-label="Close"
+                aria-label={t("common.close")}
                 size="sm"
                 variant="ghost"
                 onPress={() => onOpenChange(false)}
@@ -223,7 +245,7 @@ export function DumpDetailDrawer({
                       <ThreadMeta dump={activeThread.dumpInfo} />
                       <div>
                         <div className="mb-2 text-sm font-medium text-foreground">
-                          Stack Trace
+                          {t("dump.stackTrace")}
                         </div>
                         <StackTraceView
                           frames={activeThread.dumpInfo.stackTrace}
@@ -234,7 +256,7 @@ export function DumpDetailDrawer({
                 </div>
               ) : (
                 <p className="p-4 text-sm text-muted-foreground">
-                  Select a dump block to view thread details.
+                  {t("dump.selectBlock")}
                 </p>
               )}
             </Drawer.Body>

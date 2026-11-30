@@ -17,6 +17,7 @@
 package io.github.hylexus.xtream.codec.ext.jt808.dashboard.boot.properties;
 
 import io.github.hylexus.xtream.codec.ext.jt808.dashboard.utils.DashboardWebUtils;
+import org.jspecify.annotations.Nullable;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.NestedConfigurationProperty;
 import org.springframework.util.CollectionUtils;
@@ -40,6 +41,12 @@ public class XtreamJt808ServerDashboardProperties {
      * 如果不开启这个配置，刷新 dashboard 页面时会出现404(也就是说只能刷新 `base-path` 根路由，其他子路由刷新会 404)
      */
     private boolean forwardNotFoundToIndex = true;
+
+    /**
+     * 显示在控制台各业务页面顶部的部署通知。
+     */
+    @NestedConfigurationProperty
+    private final Notice notice = new Notice();
 
     @NestedConfigurationProperty
     private CodecConfig codecDebugOptions = new CodecConfig();
@@ -86,6 +93,10 @@ public class XtreamJt808ServerDashboardProperties {
         return this;
     }
 
+    public Notice getNotice() {
+        return this.notice;
+    }
+
     public CodecConfig getCodecDebugOptions() {
         return codecDebugOptions;
     }
@@ -104,6 +115,39 @@ public class XtreamJt808ServerDashboardProperties {
                 .add("forwardNotFoundToIndex=" + forwardNotFoundToIndex)
                 .add("codecDebugOptions=" + codecDebugOptions)
                 .toString();
+    }
+
+    public static class Notice {
+        /**
+         * 通知样式，可选 default、accent、success、warning、danger。缺省或无效时使用 accent。
+         */
+        private String status = "accent";
+        private @Nullable String title;
+        private @Nullable String content;
+
+        public String getStatus() {
+            return this.status;
+        }
+
+        public void setStatus(String status) {
+            this.status = status;
+        }
+
+        public @Nullable String getTitle() {
+            return this.title;
+        }
+
+        public void setTitle(@Nullable String title) {
+            this.title = title;
+        }
+
+        public @Nullable String getContent() {
+            return this.content;
+        }
+
+        public void setContent(@Nullable String content) {
+            this.content = content;
+        }
     }
 
     public static class MetricsHeatmap {

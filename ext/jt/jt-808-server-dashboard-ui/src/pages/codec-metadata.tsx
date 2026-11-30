@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Button, Chip, Input, Label, TextField } from "@heroui/react";
 import { ChevronRight } from "lucide-react";
 import { FC, Key, useCallback, useMemo, useState } from "react";
@@ -17,30 +18,30 @@ type CodecMetadata = {
 };
 
 const columns: DataTableColumn<CodecMetadata>[] = [
-  { key: "key", label: "Key", isRowHeader: true },
-  { key: "rawClassName", label: "实现类", width: "34%" },
-  { key: "isBuiltin", label: "来源", width: "6rem" },
-  { key: "signedness", label: "符号", width: "6.5rem" },
-  { key: "endian", label: "字节序", width: "6rem" },
-  { key: "charset", label: "字符集", width: "7rem" },
+  { key: "key", label: "metadata.key", isRowHeader: true },
+  { key: "rawClassName", label: "metadata.implementation", width: "34%" },
+  { key: "isBuiltin", label: "metadata.source", width: "6rem" },
+  { key: "signedness", label: "metadata.signedness", width: "6.5rem" },
+  { key: "endian", label: "metadata.endian", width: "6rem" },
+  { key: "charset", label: "metadata.charset", width: "7rem" },
 ];
 
 const signednessOptions = [
-  { key: "", label: "全部" },
-  { key: "SIGNED", label: "有符号" },
-  { key: "UNSIGNED", label: "无符号" },
+  { key: "", label: "common.all" },
+  { key: "SIGNED", label: "metadata.signed" },
+  { key: "UNSIGNED", label: "metadata.unsigned" },
 ];
 
 const endianOptions = [
-  { key: "", label: "全部" },
-  { key: "BIG_ENDIAN", label: "大端" },
-  { key: "LITTLE_ENDIAN", label: "小端" },
+  { key: "", label: "common.all" },
+  { key: "BIG_ENDIAN", label: "metadata.bigEndian" },
+  { key: "LITTLE_ENDIAN", label: "metadata.littleEndian" },
 ];
 
 const builtinOptions = [
-  { key: "", label: "全部" },
-  { key: "true", label: "内置" },
-  { key: "false", label: "自定义" },
+  { key: "", label: "common.all" },
+  { key: "true", label: "metadata.builtin" },
+  { key: "false", label: "metadata.custom" },
 ];
 
 const getSimpleClassName = (fullName: string) => {
@@ -50,6 +51,8 @@ const getSimpleClassName = (fullName: string) => {
 };
 
 const CodecDetail: FC<{ item: CodecMetadata }> = ({ item }) => {
+  const { t } = useTranslation();
+
   return (
     <div className="flex flex-col gap-2 rounded-md border border-border bg-background-tertiary/90 p-3 font-mono text-xs wrap-anywhere">
       <div className="flex flex-wrap gap-x-4 gap-y-1">
@@ -91,7 +94,9 @@ const CodecDetail: FC<{ item: CodecMetadata }> = ({ item }) => {
         </span>
       </div>
       <div className="flex flex-col gap-1">
-        <span className="text-xs text-muted">Full Class Name:</span>
+        <span className="text-xs text-muted">
+          {t("metadata.fullClassName")}
+        </span>
         <span className="break-all text-xs text-foreground">
           {item.rawClassName}
         </span>
@@ -101,6 +106,7 @@ const CodecDetail: FC<{ item: CodecMetadata }> = ({ item }) => {
 };
 
 export const CodecMetadataPage = () => {
+  const { t } = useTranslation();
   const [pageSize, setPageSize] = useState(10);
   const [filterKey, setFilterKey] = useState("");
   const [filterClassName, setFilterClassName] = useState("");
@@ -160,10 +166,10 @@ export const CodecMetadataPage = () => {
           value={filterKey}
           onChange={onFilterChange(setFilterKey)}
         >
-          <Label className="sr-only">key</Label>
+          <Label className="sr-only">{t("metadata.key")}</Label>
           <Input
             className="h-8 py-0 text-sm"
-            placeholder="输入 key"
+            placeholder={t("metadata.keyPlaceholder")}
             variant="secondary"
           />
         </TextField>
@@ -172,10 +178,10 @@ export const CodecMetadataPage = () => {
           value={filterClassName}
           onChange={onFilterChange(setFilterClassName)}
         >
-          <Label className="sr-only">实现类</Label>
+          <Label className="sr-only">{t("metadata.implementation")}</Label>
           <Input
             className="h-8 py-0 text-sm"
-            placeholder="输入实现类"
+            placeholder={t("metadata.implementationPlaceholder")}
             variant="secondary"
           />
         </TextField>
@@ -184,31 +190,40 @@ export const CodecMetadataPage = () => {
           value={filterCharset}
           onChange={onFilterChange(setFilterCharset)}
         >
-          <Label className="sr-only">字符集</Label>
+          <Label className="sr-only">{t("metadata.charset")}</Label>
           <Input
             className="h-8 py-0 text-sm"
-            placeholder="输入字符集"
+            placeholder={t("metadata.charsetPlaceholder")}
             variant="secondary"
           />
         </TextField>
         <FilterOptionGroup
           compact
-          label="符号"
-          options={signednessOptions}
+          label={t("metadata.signedness")}
+          options={signednessOptions.map((option) => ({
+            ...option,
+            label: t(option.label),
+          }))}
           value={filterSignedness}
           onChange={onFilterChange(setFilterSignedness)}
         />
         <FilterOptionGroup
           compact
-          label="字节序"
-          options={endianOptions}
+          label={t("metadata.endian")}
+          options={endianOptions.map((option) => ({
+            ...option,
+            label: t(option.label),
+          }))}
           value={filterEndian}
           onChange={onFilterChange(setFilterEndian)}
         />
         <FilterOptionGroup
           compact
-          label="内置"
-          options={builtinOptions}
+          label={t("metadata.source")}
+          options={builtinOptions.map((option) => ({
+            ...option,
+            label: t(option.label),
+          }))}
           value={filterBuiltin}
           onChange={onFilterChange(setFilterBuiltin)}
         />
@@ -222,6 +237,7 @@ export const CodecMetadataPage = () => {
     filterEndian,
     filterBuiltin,
     onFilterChange,
+    t,
   ]);
 
   const items =
@@ -277,7 +293,7 @@ export const CodecMetadataPage = () => {
             size="sm"
             variant="soft"
           >
-            {item.isBuiltin ? "内置" : "自定义"}
+            {item.isBuiltin ? t("metadata.builtin") : t("metadata.custom")}
           </Chip>
         );
       case "signedness":
@@ -289,7 +305,9 @@ export const CodecMetadataPage = () => {
             size="sm"
             variant="soft"
           >
-            {item.signedness === "SIGNED" ? "有符号" : "无符号"}
+            {item.signedness === "SIGNED"
+              ? t("metadata.signed")
+              : t("metadata.unsigned")}
           </Chip>
         );
       case "endian":
@@ -301,7 +319,9 @@ export const CodecMetadataPage = () => {
             size="sm"
             variant="soft"
           >
-            {item.endian === "BIG_ENDIAN" ? "大端" : "小端"}
+            {item.endian === "BIG_ENDIAN"
+              ? t("metadata.bigEndian")
+              : t("metadata.littleEndian")}
           </Chip>
         );
       case "charset":
@@ -317,10 +337,15 @@ export const CodecMetadataPage = () => {
     <PageSection>
       <DataTable
         stickyHeader
-        ariaLabel="编解码器列表"
-        columns={columns}
+        ariaLabel={t("metadata.codecList")}
+        columns={columns.map((column) => ({
+          ...column,
+          label: t(column.label),
+        }))}
         emptyMessage={
-          Object.keys(extraParams).length > 0 ? "没有匹配结果" : "暂无数据"
+          Object.keys(extraParams).length > 0
+            ? t("common.noMatch")
+            : t("common.noData")
         }
         filters={topContent}
         fixedLayoutMinWidth="56rem"

@@ -16,35 +16,34 @@ const routeMetaByPath: Record<string, RouteMeta> = {
   "/": { showGreeting: true },
   "/dashboard": { showGreeting: true },
   [dashboardPaths.instructionSessions]: {
-    description: "808 指令通道上的活跃会话列表",
+    description: "route.instruction",
   },
   [dashboardPaths.attachmentSessions]: {
-    description: "808 附件通道上的活跃会话列表",
+    description: "route.attachment",
   },
   [dashboardPaths.subscribers]: {
-    description: "事件发布器上的订阅方列表及元数据",
+    description: "route.subscribers",
   },
   [dashboardPaths.requestMappings]: {
-    description:
-      "按消息 ID、协议版本、处理器等维度查看 JT/T 808 处理器注册情况",
+    description: "route.mappings",
   },
   [dashboardPaths.threadDumps]: {
-    description: "线程实时状态",
+    description: "route.threadDumps",
   },
   [dashboardPaths.schedulers]: {
-    description: "各调度器的实时任务统计",
+    description: "route.schedulers",
   },
   "/codec-metadata": {
-    description: "JT/T 808 消息编解码器元数据",
+    description: "route.codecs",
   },
   "/bean-metadata": {
-    description: "Spring Bean 与组件元数据",
+    description: "route.beans",
   },
   "/configuration": {
-    description: "当前 JT/T 808 服务配置树",
+    description: "route.configuration",
   },
   "/debug": {
-    description: "报文编解码调试工具",
+    description: "route.debug",
   },
 };
 

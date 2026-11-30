@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { AlertDialog, Button, Chip, Tooltip } from "@heroui/react";
 import { RefreshCw, Unplug } from "lucide-react";
 import { FC, Key, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -14,13 +15,13 @@ import { request } from "@/utils/request.ts";
 import { LuEyeIcon } from "@/components/icons.tsx";
 
 const ServerMap = {
-  INSTRUCTION_SERVER: "808 服务",
-  ATTACHMENT_SERVER: "附件服务",
+  INSTRUCTION_SERVER: "sessions.instructionServer",
+  ATTACHMENT_SERVER: "sessions.attachmentServer",
 };
 
 const TABLE_LABEL: Record<SessionType, string> = {
-  instruction: "指令会话列表",
-  attachment: "附件会话列表",
+  instruction: "sessions.instructionList",
+  attachment: "sessions.attachmentList",
 };
 
 interface CellProps {
@@ -38,6 +39,7 @@ const SessionCell: FC<CellProps> = ({
   columnKey,
   receivedAt,
 }) => {
+  const { t } = useTranslation();
   const cellValue = session[columnKey as keyof Session];
 
   switch (columnKey) {
@@ -69,7 +71,7 @@ const SessionCell: FC<CellProps> = ({
           )}
           {session.remotePort != null && (
             <span className="text-xs leading-4 text-muted">
-              端口 {session.remotePort}
+              {t("common.port")} {session.remotePort}
             </span>
           )}
         </div>
@@ -83,7 +85,7 @@ const SessionCell: FC<CellProps> = ({
     case "serverType":
       return (
         <span className="text-sm text-foreground">
-          {ServerMap[cellValue as keyof typeof ServerMap]}
+          {t(ServerMap[cellValue as keyof typeof ServerMap])}
         </span>
       );
     case "protocolVersion":
@@ -120,7 +122,7 @@ const SessionCell: FC<CellProps> = ({
           <Tooltip>
             <Button
               isIconOnly
-              aria-label="链路监控"
+              aria-label={t("monitor.title")}
               className="size-8 shrink-0 text-muted hover:text-foreground"
               size="sm"
               variant="ghost"
@@ -128,12 +130,12 @@ const SessionCell: FC<CellProps> = ({
             >
               <LuEyeIcon />
             </Button>
-            <Tooltip.Content>链路监控</Tooltip.Content>
+            <Tooltip.Content>{t("monitor.title")}</Tooltip.Content>
           </Tooltip>
           <Tooltip>
             <Button
               isIconOnly
-              aria-label="断开会话"
+              aria-label={t("sessions.disconnect")}
               className="size-8 shrink-0 text-muted hover:bg-danger-soft hover:text-danger focus-visible:text-danger"
               size="sm"
               variant="ghost"
@@ -141,7 +143,7 @@ const SessionCell: FC<CellProps> = ({
             >
               <Unplug aria-hidden="true" />
             </Button>
-            <Tooltip.Content>断开会话</Tooltip.Content>
+            <Tooltip.Content>{t("sessions.disconnect")}</Tooltip.Content>
           </Tooltip>
         </div>
       );
@@ -159,6 +161,9 @@ export interface SessionTableProps {
 }
 
 export const SessionTable: FC<SessionTableProps> = ({ type }) => {
+  const { t, i18n } = useTranslation();
+  const english = i18n.resolvedLanguage === "en";
+  const taiwanese = i18n.resolvedLanguage === "zh-TW";
   const startMonitor = useOutletContext<LinkMonitor["start"]>();
   const [pageSize, setPageSize] = useState(10);
   const [searchInput, setSearchInput] = useState("");
@@ -209,14 +214,27 @@ export const SessionTable: FC<SessionTableProps> = ({ type }) => {
   }, [searchInput, searchTerm, setPage]);
 
   const columns = [
-    { key: "id", label: "会话 ID", isRowHeader: true, width: "10.25rem" },
-    { key: "terminalId", label: "终端", width: "12.25rem" },
-    { key: "remoteIp", label: "客户端地址", width: "10.5rem" },
-    { key: "protocolVersion", label: "协议版本", width: "5.5rem" },
-    { key: "protocolType", label: "协议", width: "5rem" },
-    { key: "creationTime", label: "创建时间", width: "9.5rem" },
-    { key: "lastCommunicateTime", label: "最后通信", width: "9.5rem" },
-    { key: "operation", label: "操作", width: "6.5rem" },
+    {
+      key: "id",
+      label: t("sessions.id"),
+      isRowHeader: true,
+      width: "10.25rem",
+    },
+    { key: "terminalId", label: t("common.terminal"), width: "12.25rem" },
+    { key: "remoteIp", label: t("sessions.clientAddress"), width: "10.5rem" },
+    {
+      key: "protocolVersion",
+      label: t("common.protocolVersion"),
+      width: english ? "8rem" : taiwanese ? "7rem" : "5.5rem",
+    },
+    { key: "protocolType", label: t("common.protocol"), width: "5rem" },
+    { key: "creationTime", label: t("common.createdAt"), width: "9.5rem" },
+    {
+      key: "lastCommunicateTime",
+      label: t("sessions.lastCommunication"),
+      width: english ? "11.5rem" : "9.5rem",
+    },
+    { key: "operation", label: t("common.actions"), width: "6.5rem" },
   ];
 
   const handleFilterChange = (
@@ -269,12 +287,12 @@ export const SessionTable: FC<SessionTableProps> = ({ type }) => {
       });
 
       if (res.closed !== true) {
-        setDisconnectError("服务端未能断开该会话，可以重试。");
+        setDisconnectError("sessions.disconnectRejected");
 
         return;
       }
     } catch {
-      setDisconnectError("断开请求失败，可以重试。");
+      setDisconnectError("sessions.disconnectFailed");
 
       return;
     } finally {
@@ -283,7 +301,7 @@ export const SessionTable: FC<SessionTableProps> = ({ type }) => {
     }
 
     setDisconnectTarget(undefined);
-    setDisconnectSuccess("会话已断开");
+    setDisconnectSuccess("sessions.disconnected");
     void mutate();
   };
 
@@ -297,11 +315,11 @@ export const SessionTable: FC<SessionTableProps> = ({ type }) => {
           <>
             {disconnectSuccess ? (
               <span className="text-xs font-medium text-success" role="status">
-                {disconnectSuccess}
+                {t(disconnectSuccess)}
               </span>
             ) : null}
             <Button
-              aria-label="刷新会话列表"
+              aria-label={t("sessions.refresh")}
               className="h-8 shrink-0 gap-1.5 px-2.5 text-xs"
               isPending={isValidating}
               size="sm"
@@ -314,14 +332,16 @@ export const SessionTable: FC<SessionTableProps> = ({ type }) => {
                   isValidating ? "motion-safe:animate-spin" : undefined
                 }
               />
-              刷新
+              {t("common.refresh")}
             </Button>
           </>
         }
-        ariaLabel={TABLE_LABEL[type]}
+        ariaLabel={t(TABLE_LABEL[type])}
         columns={columns}
         emptyMessage={
-          Object.keys(queryParams).length > 0 ? "没有匹配结果" : "暂无会话"
+          Object.keys(queryParams).length > 0
+            ? t("common.noMatch")
+            : t("sessions.noSessions")
         }
         filters={
           <SessionFilters
@@ -330,7 +350,9 @@ export const SessionTable: FC<SessionTableProps> = ({ type }) => {
             onReset={handleFilterReset}
           />
         }
-        fixedLayoutMinWidth="69rem"
+        fixedLayoutMinWidth={
+          english ? "73.5rem" : taiwanese ? "70.5rem" : "69rem"
+        }
         items={items}
         loadFailure={
           error
@@ -354,7 +376,7 @@ export const SessionTable: FC<SessionTableProps> = ({ type }) => {
             session={item}
           />
         )}
-        searchPlaceholder="终端号 / 会话 ID"
+        searchPlaceholder={t("sessions.searchPlaceholder")}
         searchValue={searchInput}
         tableRootProps={{
           variant: "primary",
@@ -380,25 +402,27 @@ export const SessionTable: FC<SessionTableProps> = ({ type }) => {
           >
             <AlertDialog.Header>
               <AlertDialog.Icon />
-              <AlertDialog.Heading>断开会话</AlertDialog.Heading>
+              <AlertDialog.Heading>
+                {t("sessions.disconnect")}
+              </AlertDialog.Heading>
             </AlertDialog.Header>
             <AlertDialog.Body>
               <dl
                 className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm"
                 id={disconnectDescriptionId}
               >
-                <dt>终端号</dt>
+                <dt>{t("sessions.terminalNumber")}</dt>
                 <dd className="font-mono wrap-anywhere text-foreground">
                   {disconnectTarget?.terminalId || "—"}
                 </dd>
-                <dt>会话 ID</dt>
+                <dt>{t("sessions.id")}</dt>
                 <dd className="font-mono wrap-anywhere text-foreground">
                   {disconnectTarget?.id}
                 </dd>
               </dl>
               {disconnectError ? (
                 <p className="mt-3 text-sm text-danger" role="alert">
-                  {disconnectError}
+                  {t(disconnectError)}
                 </p>
               ) : null}
             </AlertDialog.Body>
@@ -410,7 +434,7 @@ export const SessionTable: FC<SessionTableProps> = ({ type }) => {
                 variant="secondary"
                 onPress={() => setDisconnectTarget(undefined)}
               >
-                取消
+                {t("common.cancel")}
               </Button>
               {/* eslint-enable jsx-a11y/no-autofocus */}
               <Button
@@ -419,10 +443,10 @@ export const SessionTable: FC<SessionTableProps> = ({ type }) => {
                 onPress={confirmDisconnect}
               >
                 {disconnecting
-                  ? "正在断开…"
+                  ? t("sessions.disconnecting")
                   : disconnectError
-                    ? "重试断开"
-                    : "确认断开"}
+                    ? t("sessions.retryDisconnect")
+                    : t("sessions.confirmDisconnect")}
               </Button>
             </AlertDialog.Footer>
           </AlertDialog.Dialog>

@@ -1,14 +1,13 @@
+import { useLocale } from "@heroui/react";
+import { useTranslation } from "react-i18next";
 import { curveMonotoneX } from "@visx/curve";
 import { scaleLinear } from "@visx/scale";
 import { AreaClosed, LinePath } from "@visx/shape";
 import clsx from "clsx";
 import { ReactNode, useId, useState } from "react";
 
-import {
-  formatMetric,
-  formatSampleTime,
-  OverviewSample,
-} from "@/utils/dashboard-metrics.ts";
+import { formatNumber } from "@/i18n/format.ts";
+import { formatSampleTime, OverviewSample } from "@/utils/dashboard-metrics.ts";
 
 type MetricCardProps = {
   label: string;
@@ -29,6 +28,8 @@ function MetricSparkline({
   color: string;
   label: string;
 }) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
   const id = useId();
   const [pointIndex, setPointIndex] = useState<number | null>(null);
   const observations = samples.flatMap(({ time, [field]: value }) =>
@@ -63,8 +64,8 @@ function MetricSparkline({
   const latest = observations[lastIndex];
   const marker =
     pointIndex != null || latest.time === lastTime ? selected : null;
-  const sampleTime = formatSampleTime(selected.time);
-  const sampleValue = formatMetric(selected.value);
+  const sampleTime = formatSampleTime(locale, selected.time);
+  const sampleValue = formatNumber(locale, selected.value);
 
   return (
     <div className="relative ml-auto hidden min-w-0 max-w-[60%] flex-1 rounded-md focus-within:outline-2 focus-within:outline-focus min-[360px]:block">
@@ -106,8 +107,8 @@ function MetricSparkline({
         />
       ) : null}
       <input
-        aria-label={`${label}采样趋势`}
-        aria-valuetext={`${sampleTime}，${sampleValue}`}
+        aria-label={t("dashboard.metricTrend", { label })}
+        aria-valuetext={`${sampleTime} · ${sampleValue}`}
         className="absolute inset-0 m-0 w-full cursor-crosshair opacity-0"
         max={lastIndex}
         min={0}
@@ -164,6 +165,8 @@ export function MetricCard({
   action,
   sparkline,
 }: MetricCardProps) {
+  const { locale } = useLocale();
+
   return (
     <div
       className="min-w-0 rounded-2xl border border-separator bg-surface p-3 sm:p-4 lg:px-5"
@@ -191,7 +194,7 @@ export function MetricCard({
             value == null ? "text-muted" : valueClassName,
           )}
         >
-          {formatMetric(value)}
+          {formatNumber(locale, value)}
         </span>
         {sparkline ? (
           <MetricSparkline {...sparkline} color={color} label={label} />

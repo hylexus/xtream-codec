@@ -26,6 +26,7 @@ import org.slf4j.LoggerFactory;
 import java.time.Clock;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 
 public final class Jt808DashboardHeatmapSampler implements AutoCloseable {
@@ -41,6 +42,7 @@ public final class Jt808DashboardHeatmapSampler implements AutoCloseable {
     private final @Nullable XtreamSessionManager<?> instructionSessions;
     private final @Nullable XtreamSessionManager<?> attachmentSessions;
     private final Clock clock;
+    private @Nullable ScheduledFuture<?> samplingTask;
 
     public Jt808DashboardHeatmapSampler(
             Jt808ServerSimpleMetricsHolder metrics,
@@ -53,8 +55,11 @@ public final class Jt808DashboardHeatmapSampler implements AutoCloseable {
         this.clock = clock;
     }
 
-    public void start() {
-        this.executor.scheduleWithFixedDelay(
+    public synchronized void start() {
+        if (this.samplingTask != null) {
+            return;
+        }
+        this.samplingTask = this.executor.scheduleWithFixedDelay(
                 this::sample, 0,
                 Jt808DashboardHeatmapHistory.SAMPLE_INTERVAL_SECONDS, TimeUnit.SECONDS
         );
@@ -82,8 +87,12 @@ public final class Jt808DashboardHeatmapSampler implements AutoCloseable {
     }
 
     @Override
-    public void close() {
-        this.executor.shutdownNow();
+    public synchronized void close() {
+        if (this.samplingTask != null) {
+            this.samplingTask.cancel(true);
+            this.samplingTask = null;
+        }
+        this.executor.shutdown();
     }
 
     private static long onlineSessions(@Nullable XtreamSessionManager<?> manager) {

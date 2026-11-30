@@ -73,6 +73,11 @@ jt808-server:
       # 调试示例启用首页活动热力图。
       metrics-heatmap:
         enabled: true
+      notice:
+        # default、accent、success、warning、danger
+        status: danger
+        title: 开发演示环境
+        content: 本示例未配置身份认证或访问控制，仅用于开发调试和演示。请勿用于生产环境或连接真实设备。演示终端由模拟器生成。
   ## 指令服务器
   instruction-server:
     # TCP 服务配置(指令服务器)

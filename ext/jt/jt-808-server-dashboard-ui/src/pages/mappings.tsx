@@ -1,4 +1,13 @@
-import { Button, Chip, Input, Label, TextField, Tooltip } from "@heroui/react";
+import { useTranslation } from "react-i18next";
+import {
+  Button,
+  Chip,
+  Input,
+  Label,
+  TextField,
+  Tooltip,
+  useLocale,
+} from "@heroui/react";
 import { FC, useEffect, useMemo, useState } from "react";
 import useSWR from "swr";
 
@@ -7,6 +16,7 @@ import { ListCard } from "@/components/ui/list-card.tsx";
 import { ListRequestError } from "@/components/ui/list-request-error.tsx";
 import { LoadingPanel } from "@/components/ui/loading-panel.tsx";
 import { PageShell } from "@/components/ui/page-shell.tsx";
+import { formatNumber } from "@/i18n/format.ts";
 import { request } from "@/utils/request.ts";
 
 interface HandlerInfo {
@@ -34,35 +44,24 @@ interface GroupData {
 /** 避免 `?? []` 每次渲染新引用，触发 groupedData / expandedKeys 连锁更新与 effect 死循环 */
 const EMPTY_HANDLER_LIST: HandlerInfo[] = [];
 
-const calcStatus = (item: HandlerInfo) => {
-  const { virtualThread, nonBlocking, rejectBlockingTask } = item;
-  let color: "success" | "warning" | "danger";
-  let label: string;
+const statusColors = {
+  "mappings.virtualThread": "success",
+  "mappings.nonBlocking": "success",
+  "mappings.syncAllowed": "warning",
+  "mappings.checkScheduler": "danger",
+  "mappings.blocking": "success",
+} as const;
 
-  if (virtualThread) {
-    color = "success";
-    label = "虚拟线程";
-  } else {
-    if (nonBlocking) {
-      if (rejectBlockingTask) {
-        color = "success";
-        label = "非阻塞";
-      } else {
-        color = "warning";
-        label = "非阻塞(可执行同步任务)";
-      }
-    } else {
-      if (rejectBlockingTask) {
-        color = "danger";
-        label = "请检查调度器配置";
-      } else {
-        color = "success";
-        label = "阻塞";
-      }
-    }
-  }
+const statusKey = ({
+  virtualThread,
+  nonBlocking,
+  rejectBlockingTask,
+}: HandlerInfo) => {
+  if (virtualThread) return "mappings.virtualThread";
+  if (nonBlocking)
+    return rejectBlockingTask ? "mappings.nonBlocking" : "mappings.syncAllowed";
 
-  return { color, label };
+  return rejectBlockingTask ? "mappings.checkScheduler" : "mappings.blocking";
 };
 
 const getVersionLabel = (version: string) => {
@@ -70,7 +69,6 @@ const getVersionLabel = (version: string) => {
     VERSION_2011: "2011",
     VERSION_2013: "2013",
     VERSION_2019: "2019",
-    AUTO_DETECTION: "自动",
   };
 
   return map[version] ?? version;
@@ -93,19 +91,24 @@ const getVersionChipColor = (
 };
 
 const StatusChip: FC<{ item: HandlerInfo }> = ({ item }) => {
-  const { color, label } = calcStatus(item);
+  const { t } = useTranslation();
+  const status = statusKey(item);
 
   return (
-    <Chip color={color} size="sm" variant="soft">
-      {label}
+    <Chip color={statusColors[status]} size="sm" variant="soft">
+      {t(status)}
     </Chip>
   );
 };
 
 const VersionChip: FC<{ version: string }> = ({ version }) => {
+  const { t } = useTranslation();
+
   return (
     <Chip color={getVersionChipColor(version)} size="sm" variant="soft">
-      {getVersionLabel(version)}
+      {version === "AUTO_DETECTION"
+        ? t("mappings.auto")
+        : getVersionLabel(version)}
     </Chip>
   );
 };
@@ -117,14 +120,16 @@ const getHandlerClassName = (handler: string): string => {
 };
 
 const GROUP_BY_OPTIONS = [
-  { id: "messageId", label: "消息ID" },
-  { id: "version", label: "协议版本" },
-  { id: "className", label: "处理器" },
-  { id: "status", label: "状态" },
-  { id: "scheduler", label: "调度器" },
+  { id: "messageId", label: "common.messageId" },
+  { id: "version", label: "common.protocolVersion" },
+  { id: "className", label: "common.handler" },
+  { id: "status", label: "common.status" },
+  { id: "scheduler", label: "common.scheduler" },
 ] as const;
 
 export const MappingsPage = () => {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
   const [searchKey, setSearchKey] = useState("");
   const [groupBy, setGroupBy] = useState<string>("messageId");
 
@@ -179,8 +184,8 @@ export const MappingsPage = () => {
           label = getHandlerClassName(item.handler);
           break;
         case "status":
-          key = calcStatus(item).label;
-          label = calcStatus(item).label;
+          key = statusKey(item);
+          label = key;
           break;
         case "scheduler":
           key = item.scheduler;
@@ -252,24 +257,20 @@ export const MappingsPage = () => {
 
   const getGroupLabel = (group: GroupData) => {
     if (groupBy === "status") {
-      const colors: Record<string, "success" | "warning" | "danger"> = {
-        虚拟线程: "success",
-        非阻塞: "success",
-        "非阻塞(可执行同步任务)": "warning",
-        阻塞: "success",
-        请检查调度器配置: "danger",
-      };
-
       return (
-        <Chip color={colors[group.label] || "default"} size="sm" variant="soft">
-          {group.label}
+        <Chip
+          color={statusColors[group.key as keyof typeof statusColors]}
+          size="sm"
+          variant="soft"
+        >
+          {t(group.key)}
         </Chip>
       );
     }
     if (groupBy === "version") {
       return (
         <Chip color={getVersionChipColor(group.key)} size="sm" variant="soft">
-          {group.label}
+          {group.key === "AUTO_DETECTION" ? t("mappings.auto") : group.label}
         </Chip>
       );
     }
@@ -303,7 +304,10 @@ export const MappingsPage = () => {
           getGroupLabel(group)
         )}
         <Chip color="default" size="sm" variant="tertiary">
-          {group.handlers.length} 个
+          {t("mappings.groupCount", {
+            count: group.handlers.length,
+            value: formatNumber(locale, group.handlers.length),
+          })}
         </Chip>
       </Button>
     );
@@ -315,17 +319,17 @@ export const MappingsPage = () => {
         actions={
           <>
             <Button size="sm" variant="secondary" onPress={expandAll}>
-              展开全部
+              {t("mappings.expandAll")}
             </Button>
             <Button size="sm" variant="secondary" onPress={collapseAll}>
-              折叠全部
+              {t("mappings.collapseAll")}
             </Button>
           </>
         }
         filters={
           <>
             <Segment
-              aria-label="分组方式"
+              aria-label={t("mappings.groupBy")}
               className="max-w-full overflow-x-auto"
               selectedKey={groupBy}
               variant="default"
@@ -334,7 +338,7 @@ export const MappingsPage = () => {
               {GROUP_BY_OPTIONS.map((opt, index) => (
                 <Segment.Item key={opt.id} id={opt.id}>
                   {index > 0 ? <Segment.Separator /> : null}
-                  {opt.label}
+                  {t(opt.label)}
                 </Segment.Item>
               ))}
             </Segment>
@@ -344,10 +348,10 @@ export const MappingsPage = () => {
                 value={searchKey}
                 onChange={setSearchKey}
               >
-                <Label className="sr-only">搜索</Label>
+                <Label className="sr-only">{t("common.search")}</Label>
                 <Input
                   className="h-8 py-0 text-sm"
-                  placeholder="搜索消息ID、描述、处理器、调度器..."
+                  placeholder={t("mappings.searchPlaceholder")}
                   variant="secondary"
                 />
               </TextField>
@@ -357,15 +361,22 @@ export const MappingsPage = () => {
         footer={
           data && (
             <div className="flex flex-wrap items-center gap-2 text-sm text-muted tabular-nums">
-              <span>共 {stats.total} 个映射</span>
+              <span>
+                {t("mappings.total", {
+                  count: stats.total,
+                  value: formatNumber(locale, stats.total),
+                })}
+              </span>
               <Chip color="success" size="sm" variant="soft">
-                非阻塞 {stats.nonBlocking}
+                {t("mappings.nonBlocking")}{" "}
+                {formatNumber(locale, stats.nonBlocking)}
               </Chip>
               <Chip color="warning" size="sm" variant="soft">
-                阻塞 {stats.blocking}
+                {t("mappings.blocking")} {formatNumber(locale, stats.blocking)}
               </Chip>
               <Chip size="sm" variant="soft">
-                虚拟线程 {stats.virtualThread}
+                {t("mappings.virtualThread")}{" "}
+                {formatNumber(locale, stats.virtualThread)}
               </Chip>
             </div>
           )
@@ -386,7 +397,7 @@ export const MappingsPage = () => {
                 className="py-8 text-center text-sm text-muted"
                 role="status"
               >
-                {searchKey.trim() ? "没有匹配结果" : "暂无请求映射"}
+                {searchKey.trim() ? t("common.noMatch") : t("mappings.empty")}
               </div>
             ) : null
           ) : (
@@ -397,17 +408,36 @@ export const MappingsPage = () => {
                   {expanded.has(group.key) && (
                     <div className="mb-2 overflow-x-auto rounded-lg bg-background-secondary p-2">
                       <table
-                        aria-label={group.label}
+                        aria-label={
+                          groupBy === "status"
+                            ? t(group.key)
+                            : groupBy === "version" &&
+                                group.key === "AUTO_DETECTION"
+                              ? t("mappings.auto")
+                              : group.label
+                        }
                         className="w-full min-w-[42rem] border-collapse text-sm"
                       >
                         <thead>
                           <tr className="text-left text-default-500">
-                            <th className="p-2 font-medium">消息ID</th>
-                            <th className="p-2 font-medium">状态</th>
-                            <th className="p-2 font-medium">处理器</th>
-                            <th className="p-2 font-medium">协议版本</th>
-                            <th className="p-2 font-medium">调度器</th>
-                            <th className="p-2 font-medium">备注</th>
+                            <th className="p-2 font-medium">
+                              {t("common.messageId")}
+                            </th>
+                            <th className="p-2 font-medium">
+                              {t("common.status")}
+                            </th>
+                            <th className="p-2 font-medium">
+                              {t("common.handler")}
+                            </th>
+                            <th className="p-2 font-medium">
+                              {t("common.protocolVersion")}
+                            </th>
+                            <th className="p-2 font-medium">
+                              {t("common.scheduler")}
+                            </th>
+                            <th className="p-2 font-medium">
+                              {t("common.notes")}
+                            </th>
                           </tr>
                         </thead>
                         <tbody>
