@@ -25,12 +25,14 @@ import io.github.hylexus.xtream.codec.ext.jt808.spec.Jt808MessageEncryptionHandl
 import io.github.hylexus.xtream.codec.ext.jt808.spec.Jt808RequestHeader;
 import io.github.hylexus.xtream.codec.ext.jt808.utils.JtCryptoUtil;
 import io.netty.buffer.ByteBuf;
+import org.jspecify.annotations.NullMarked;
 import org.springframework.stereotype.Component;
 
 /**
  * @author hylexus
  */
 @Component
+@NullMarked
 public class Jt808MsgEncryptionHandlerDemo01 implements Jt808MessageEncryptionHandler {
 
     public Jt808MsgEncryptionHandlerDemo01() {

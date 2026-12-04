@@ -23,27 +23,20 @@ import io.github.hylexus.xtream.codec.ext.jt808.spec.Jt808RequestHeader;
 /**
  * @author hylexus
  */
-public class DefaultJt808MessageBodyProps implements Jt808RequestHeader.Jt808MessageBodyProps {
+public record DefaultJt808MessageBodyProps(int intValue) implements Jt808RequestHeader.Jt808MessageBodyProps {
 
-    private final int intValue;
-
-    public DefaultJt808MessageBodyProps(int intValue) {
-        this.intValue = intValue;
-    }
-
-    @Override
-    public int intValue() {
-        return intValue;
+    @SuppressWarnings("redundent")
+    public DefaultJt808MessageBodyProps {
     }
 
     @Override
     public String toString() {
         return "MessageBodyProps{"
-               + "intValue=" + intValue
-               + ", messageBodyLength=" + messageBodyLength()
-               + ", hasSubPackage=" + hasSubPackage()
-               + ", encryptionType=" + encryptionType()
-               + '}';
+                + "intValue=" + intValue
+                + ", messageBodyLength=" + messageBodyLength()
+                + ", hasSubPackage=" + hasSubPackage()
+                + ", encryptionType=" + encryptionType()
+                + '}';
     }
 
     public static class DefaultJt808MessageBodyPropsBuilder implements Jt808RequestHeader.Jt808MessageBodyPropsBuilder {
