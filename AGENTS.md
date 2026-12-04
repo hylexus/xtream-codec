@@ -2,9 +2,9 @@
 
 ## Repository Facts
 
-- **Project version**: `0.7.0-alpha.0`, read from `gradle.properties` (`projectVersion` is the source of truth)
-- **JDK**: 21, managed by `mise.toml` as `temurin-21`
-- **Node.js**: 22, required by `docs/package.json`
+- **Project version**: read `projectVersion` from `gradle.properties`
+- **JDK**: 21 (`defaultJavaVersion` in `gradle.properties`), managed by `mise.toml` as `temurin-21`
+- **Node.js**: managed by `mise.toml` on the 22.x line. The docs site requires `>=22.12.0` in `docs/package.json`.
 - **pnpm**: 9.12.1 or newer for the docs module
 - **Gradle**: 9.9.3 through `./gradlew`
 - **Build scripts**: Kotlin DSL
@@ -25,15 +25,15 @@ Common commands:
 ./gradlew :debug:xtream-codec-core-debug:test \
   --tests "io.github.hylexus.xtream.debug.codec.core.demo005.DemoMessage005Test"
 
-# Full local build with slow checks disabled
+# Local Gradle build with Checkstyle and Error Prone disabled
 ./gradlew build \
   -P xtream.backend.build.checkstyle.enabled=false \
   -P xtream.backend.build.errorprone.enabled=false
 
-# Full build with checkstyle
+# Clean Gradle build with Checkstyle
 ./gradlew clean build -P xtream.backend.build.checkstyle.enabled=true
 
-# Update project version references outside release notes
+# Sync projectVersion into package.json and docs dependency examples outside release notes
 ./gradlew updateVersion
 ```
 
@@ -41,6 +41,9 @@ The default local settings in `gradle.properties` disable checkstyle and Error P
 
 - `xtream.backend.build.checkstyle.enabled=false`
 - `xtream.backend.build.errorprone.enabled=false`
+
+`bash build-script/before-commit.sh` runs `clean build` with Checkstyle, Error Prone, and the license-header check enabled.
+Gradle frontend builds controlled by `xtream.frontend.build.*.enabled` are disabled by default. Build the docs site separately with `pnpm docs:build` in `docs/`.
 
 If `JAVA_HOME` points to a removed JDK, use the JDK resolved by `mise` before running Gradle:
 
@@ -55,9 +58,13 @@ xtream-codec-dependencies/     # Dependency BOM/constraints
 xtream-codec-base/             # Shared base APIs, expressions, utilities
 xtream-codec-core/             # Annotation-driven codec
 xtream-codec-server-reactive/  # Async non-blocking TCP/UDP server
+xtream-codec-studio-app/       # Standalone Codec Studio application
+xtream-codec-studio-ui/        # Codec Studio frontend
 ext/jt/                        # JT/T 808 and JT/T 1078 extensions
+ext/jt/jt-808-server-dashboard-ui/  # JT/T 808 Dashboard frontend
 quick-start/                   # Runnable quick-start applications
 debug/                         # Debug entities, protocol demos, and focused tests
+loadtest/                      # Load-test modules and tooling
 docs/                          # VuePress documentation site
 openspec/                      # Change proposals, specs, and archived changes
 build-script/                 # Shared Gradle, checkstyle, license, and publishing scripts
@@ -88,7 +95,7 @@ pnpm docs:clean-dev # dev server with a clean VuePress cache
 When a Java test, demo, or type is referenced by a docs page, annotate the type with:
 
 ```java
-@ReferencedByDocs("guide/core/annotation-driven/example.md")
+@ReferencedByDocs("guide/core/annotation-driven/encoded-length.md")
 ```
 
 The path is relative to `docs/src/`. Keep the annotation path and the VuePress `@[code](...)` import path in sync.
@@ -115,7 +122,7 @@ openspec instructions apply --change "<change-name>" --json
 openspec validate "<change-name>" --strict
 openspec validate --specs
 
-# Archive after implementation and task completion
+# Read archive instructions after implementation and task completion
 openspec instructions archive --change "<change-name>" --json
 ```
 
@@ -197,27 +204,7 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 
 ### 5.1 @since Tag Version
 
-When adding `@since` to JavaDoc, use the stable public release line, not the current pre-release artifact version.
-
-- Current artifact version: `0.7.0-alpha.0` (`projectVersion=0.7.0-alpha.0` in `gradle.properties`)
-- Current public API `@since` target: `0.7.0`
-- New APIs added now → `@since 0.7.0`
-- Strip pre-release suffixes such as `-alpha.*`, `-beta.*`, and `-rc.*` from `projectVersion` for Javadoc.
-- Do NOT hardcode outdated versions; always check `gradle.properties` first and derive the stable release line.
-
-```java
-// Correct (new code):
-/**
- * @since 0.7.0
- */
-default boolean isDerived() { return false; }
-
-// Wrong (version doesn't match gradle.properties):
-/**
- * @since 0.7.0-alpha.0
- */
-default boolean isDerived() { return false; }
-```
+When adding `@since` to Javadoc for a new API, read `projectVersion` from `gradle.properties` and use its stable public release version. Strip pre-release suffixes such as `-alpha.*`, `-beta.*`, and `-rc.*`. For example, a `projectVersion` of `1.2.3-alpha.0` yields `@since 1.2.3`.
 
 ### 5.2 @Nullable Placement (Jspecify)
 
@@ -271,6 +258,14 @@ When adding or substantially updating a class-level Javadoc:
 - Preserve existing `@author` entries.
 - Add `@author Codex (AI)` when Codex contributed to the change.
 - Do not replace the human author's attribution with the AI attribution.
+
+### 5.5 Explicit `this` for Instance Method Calls
+
+When calling an instance method on the current object, explicitly qualify the call with `this`, for example `this.toString()`. Static methods are exempt.
+
+### 5.6 `final` Variables
+
+Declare variables, including fields and local variables, with `final` whenever they do not need reassignment and Java permits it. Method parameters are exempt.
 
 ## 6. Change Safety
 
