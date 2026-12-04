@@ -21,6 +21,7 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("io.micrometer:micrometer-core")
     testImplementation("org.mockito:mockito-core")
+    testRuntimeOnly("org.springframework.boot:spring-boot-starter-web")
 }
 
 // ./gradlew clean build -P xtream.frontend.build.jt-808-server-dashboard-ui.enabled=true
@@ -43,4 +44,27 @@ xtreamCodecFrontendBuild {
 //            """.trimIndent()
 //        )
 //    }
+}
+
+tasks.test {
+    // 部署测试依赖前端产物和浏览器，需开启控制台前端构建开关并显式运行 dashboardDeploymentTest。
+    exclude("**/Jt808DashboardDeploymentTest.class")
+}
+
+val buildDashboardUi = xtreamConfig.buildJt808DashboardUi
+tasks.register<Test>("dashboardDeploymentTest") {
+    description = "验证 WebFlux 和 Servlet 控制台部署的生产页面与 API"
+    group = "verification"
+    useJUnitPlatform()
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    include("**/Jt808DashboardDeploymentTest.class")
+    systemProperty("jt808.test.dashboard.ui", xtreamCodecFrontendBuild.frontendProjectDir.get().asFile.absolutePath)
+    // 每次显式运行此任务都重新验证部署和浏览器链路，前端构建沿用自己的增量判断。
+    outputs.upToDateWhen { false }
+    doFirst {
+        check(buildDashboardUi) {
+            "请用 -Pxtream.frontend.build.jt-808-server-dashboard-ui.enabled=true 构建控制台前端"
+        }
+    }
 }

@@ -29,6 +29,7 @@ public interface Jt808MessageEncryptionHandler {
      * @param header 请求头
      * @param body   请求体；可能是明文也可能是密文，根据 `header` 判断
      * @return 解密之后的明文 或者 原样返回 `body`
+     * @implNote 成功返回新的 ByteBuf 时，实现类负责释放入参 {@code body} 持有的引用
      * @see Jt808RequestHeader#messageBodyProps() ()
      * @see Jt808RequestHeader.Jt808MessageBodyProps#encryptionType()
      * @see Jt808RequestHeader.Jt808MessageBodyProps#dataEncryptionType()

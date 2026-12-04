@@ -84,7 +84,8 @@ public class DefaultJt808RequestDecoder implements Jt808RequestDecoder {
             final ByteBuf newBody = this.encryptionHandler.decryptRequestBody(header, body);
             final int newBodyLength = newBody.readableBytes();
             final Jt808RequestHeader newHeader;
-            if (newBodyLength == body.readableBytes()) {
+            // 解密器可能推进原消息体的读索引或释放其引用，因此以报文头记录的原始长度作为比较基准。
+            if (newBodyLength == header.messageBodyLength()) {
                 newHeader = header;
             } else {
                 // 重新计算消息体属性(长度发生变化)

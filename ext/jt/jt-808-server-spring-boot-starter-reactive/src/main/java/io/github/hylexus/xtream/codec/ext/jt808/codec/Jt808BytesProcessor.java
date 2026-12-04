@@ -25,23 +25,26 @@ import io.netty.buffer.ByteBuf;
 public interface Jt808BytesProcessor {
 
     /**
-     * 转义请求消息
+     * 对请求消息的可读字节执行反转义
      *
      * @param byteBuf 请求消息, 不包含分隔符 {@code 0x7e}
      * @return 转义之后的消息
+     * @throws Jt808MessageEscapeException 可读区间以未完成的 {@code 0x7d} 转义序列结束
+     * @implNote 调用方仍持有入参引用，成功时还需释放返回结果持有的一份引用。
      */
     ByteBuf doEscapeForReceive(ByteBuf byteBuf) throws Jt808MessageEscapeException;
 
     /**
-     * 转义响应消息
+     * 对响应消息的可读字节执行转义
      *
      * @param byteBuf 响应给客户端的消息, 不包含分隔符 {@code 0x7e}
      * @return 转义之后的消息
+     * @implNote 成功返回新缓冲区时释放入参持有的一份引用。原样返回或失败时保留该引用，由调用方处理。
      */
     ByteBuf doEscapeForSend(ByteBuf byteBuf) throws Jt808MessageEscapeException;
 
     /**
-     * 校验码指从消息头开始，同后一字节异或，直到校验码前一个字节，占用一个字节。
+     * 对传入缓冲区的可读字节逐个异或。计算时保留缓冲区的读写索引和读标记。
      *
      * @param byteBuf 请求消息/响应消息
      * @return 检验码

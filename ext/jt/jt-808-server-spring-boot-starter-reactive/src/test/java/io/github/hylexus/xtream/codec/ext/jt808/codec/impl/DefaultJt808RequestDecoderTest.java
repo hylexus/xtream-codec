@@ -16,24 +16,32 @@
 
 package io.github.hylexus.xtream.codec.ext.jt808.codec.impl;
 
+import io.github.hylexus.xtream.codec.common.utils.FormatUtils;
 import io.github.hylexus.xtream.codec.common.utils.XtreamBytes;
 import io.github.hylexus.xtream.codec.common.utils.XtreamUtils;
 import io.github.hylexus.xtream.codec.ext.jt808.spec.*;
 import io.github.hylexus.xtream.codec.server.reactive.spec.XtreamRequest;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufAllocator;
+import io.netty.buffer.Unpooled;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import reactor.netty.NettyInbound;
 
 import java.time.Duration;
+import java.util.HexFormat;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+@NullMarked
 class DefaultJt808RequestDecoderTest {
     final ByteBufAllocator allocator = XtreamUtils.DEFAULT_BUFFER_FACTORY;
     NettyInbound nettyInbound;
@@ -59,6 +67,46 @@ class DefaultJt808RequestDecoderTest {
         assertEquals(134, bodyProps.messageBodyLength());
         assertFalse(bodyProps.hasSubPackage());
         assertEquals(0, bodyProps.encryptionType());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "020008030139123443231234aa1122c8, 1122",
+            "020008030139123443231234aa7d0222a7, 7e22",
+    })
+    void usesOriginalHeaderLengthWhenDecryptionConsumesAndReplacesBody(String frameHex, String plaintextHex) {
+        final ByteBuf frame = Unpooled.wrappedBuffer(HexFormat.of().parseHex(frameHex));
+        final ByteBuf plaintext = Unpooled.buffer(2);
+        final var decryptingDecoder = new DefaultJt808RequestDecoder(new DefaultJt808BytesProcessor(allocator),
+                new Jt808MessageEncryptionHandler.NoOps() {
+                    @Override
+                    public ByteBuf decryptRequestBody(Jt808RequestHeader header, ByteBuf body) {
+                        assertEquals(3, header.messageBodyLength());
+                        assertEquals(2, header.messageBodyProps().encryptionType());
+                        assertEquals(0xaa, body.readUnsignedByte());
+                        plaintext.writeBytes(body, body.readerIndex(), body.readableBytes());
+                        body.release();
+                        return plaintext;
+                    }
+                }, new DefaultJt808RequestCombiner(allocator, 100, Duration.ofSeconds(100)));
+        try {
+            final Jt808Request request = decryptingDecoder.decode(Jt808ServerType.INSTRUCTION_SERVER, "encrypted-request",
+                    allocator, nettyInbound, XtreamRequest.Type.TCP, frame, null, null);
+            try {
+                assertSame(plaintext, request.payload());
+                assertEquals(plaintextHex, FormatUtils.toHexString(request.payload()));
+                assertEquals(2, request.header().messageBodyLength());
+                assertEquals(0x1234, request.header().flowId());
+                assertEquals(1, frame.refCnt());
+                assertEquals(frameHex, FormatUtils.toHexString(frame));
+            } finally {
+                request.release();
+            }
+            assertEquals(0, plaintext.refCnt());
+        } finally {
+            XtreamBytes.releaseBuf(frame);
+            XtreamBytes.releaseBuf(plaintext);
+        }
     }
 
     private Jt808Request doDecode(String hexString) {

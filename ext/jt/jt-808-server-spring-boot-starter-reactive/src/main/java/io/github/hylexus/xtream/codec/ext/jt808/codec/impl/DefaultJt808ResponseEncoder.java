@@ -100,93 +100,145 @@ public class DefaultJt808ResponseEncoder implements Jt808ResponseEncoder {
     }
 
     protected ByteBuf doBuild(Jt808MessageDescriber describer, ByteBuf body, @Nullable CodecTracker tracker) {
-        final int maxPackageSize = describer.check().maxPackageSize();
-        final int messageBodyLength = body.readableBytes();
-        final Jt808ProtocolVersion version = requireNonNull(describer.version(), "version() is null");
-        final int estimatedPackageSize = Jt808RequestHeader.messageBodyStartIndex(version, false) + messageBodyLength + 3;
-        if (estimatedPackageSize <= maxPackageSize) {
-            if (describer.flowId() < 0) {
-                describer.flowId(this.getFlowIdGenerator(describer).nextFlowId());
+        boolean releaseBody = true;
+        try {
+            final int maxPackageSize = describer.check().maxPackageSize();
+            final int messageBodyLength = body.readableBytes();
+            final Jt808ProtocolVersion version = requireNonNull(describer.version(), "version() is null");
+            final int estimatedPackageSize = Jt808RequestHeader.messageBodyStartIndex(version, false) + messageBodyLength + 3;
+            if (estimatedPackageSize <= maxPackageSize) {
+                if (describer.flowId() < 0) {
+                    describer.flowId(this.getFlowIdGenerator(describer).nextFlowId());
+                }
+                releaseBody = false;
+                return this.buildPackage(tracker, describer, body, 0, 0, describer.flowId());
             }
-            return this.buildPackage(tracker, describer, body, 0, 0, describer.flowId());
-        }
 
-        final int subPackageBodySize = maxPackageSize - Jt808RequestHeader.messageBodyStartIndex(version, true) - 3;
+            final int subPackageBodySize = maxPackageSize - Jt808RequestHeader.messageBodyStartIndex(version, true) - 3;
+            if (subPackageBodySize <= 0) {
+                throw new IllegalArgumentException("maxPackageSize() is too small for the sub-package header");
+            }
+            return this.buildSubPackages(describer, body, tracker, subPackageBodySize);
+        } finally {
+            if (releaseBody) {
+                XtreamBytes.releaseBuf(body);
+            }
+        }
+    }
+
+    private ByteBuf buildSubPackages(Jt808MessageDescriber describer, ByteBuf body, @Nullable CodecTracker tracker, int subPackageBodySize) {
+        final int messageBodyLength = body.readableBytes();
+        final int bodyStart = body.readerIndex();
         final int subPackageCount = messageBodyLength % subPackageBodySize == 0
                 ? messageBodyLength / subPackageBodySize
                 : messageBodyLength / subPackageBodySize + 1;
 
-        final CompositeByteBuf allResponseBytes = allocator.compositeBuffer(subPackageCount);
         final int[] flowIds = this.getFlowIdGenerator(describer).flowIds(subPackageCount);
-        for (int i = 0; i < subPackageCount; i++) {
-            final int offset = i * subPackageBodySize;
-            final int length = (i == subPackageCount - 1)
-                    ? Math.min(subPackageBodySize, messageBodyLength - offset)
-                    : subPackageBodySize;
-            final ByteBuf bodyData = body.retainedSlice(offset, length);
-            final CompositeByteBuf subPackage = this.buildPackage(tracker, describer, bodyData, subPackageCount, i + 1, flowIds[i]);
-            allResponseBytes.addComponents(true, subPackage);
+        final CompositeByteBuf allResponseBytes = allocator.compositeBuffer(subPackageCount);
+        try {
+            for (int i = 0; i < subPackageCount; i++) {
+                final int offset = i * subPackageBodySize;
+                final int length = Math.min(subPackageBodySize, messageBodyLength - offset);
+                final int flowId = flowIds[i];
+                final ByteBuf bodyData = body.retainedSlice(bodyStart + offset, length);
+                final CompositeByteBuf subPackage = this.buildPackage(tracker, describer, bodyData, subPackageCount, i + 1, flowId);
+                allResponseBytes.addComponent(true, subPackage);
+            }
+            return allResponseBytes;
+        } catch (Throwable e) {
+            XtreamBytes.releaseBuf(allResponseBytes);
+            throw e;
         }
-        XtreamBytes.releaseBuf(body);
-        return allResponseBytes;
     }
 
     private CompositeByteBuf buildPackage(@Nullable CodecTracker tracker, Jt808MessageDescriber describer, ByteBuf body, int totalSubPackageCount, int currentPackageNo, int flowId) {
-        // @see https://github.com/hylexus/jt-framework/issues/82
-        body = this.encryptionHandler.encryptResponseBody(describer, body);
-
-        final ByteBuf headerBuf = allocator.buffer();
-        final Jt808RequestHeader jt808RequestHeader = this.encodeMessageHeader(describer, body, totalSubPackageCount > 0, totalSubPackageCount, currentPackageNo, flowId);
-        jt808RequestHeader.encode(headerBuf);
-        final CompositeByteBuf compositeByteBuf = allocator.compositeBuffer()
-                .addComponent(true, headerBuf)
-                .addComponent(true, body);
-
-        final byte checkSum = this.messageProcessor.calculateCheckSum(compositeByteBuf);
-
-        compositeByteBuf.writeByte(checkSum);
-        compositeByteBuf.resetReaderIndex();
-        if (log.isDebugEnabled()) {
-            log.debug("- <<<<<<<<<<<<<<< ({}--{}) {}/{}: 7E{}7E",
-                    FormatUtils.toHexString(describer.messageId(), 4),
-                    compositeByteBuf.readableBytes() + 2,
-                    Math.max(currentPackageNo, 1), Math.max(totalSubPackageCount, 1),
-                    FormatUtils.toHexString(compositeByteBuf)
-            );
-        }
-        final boolean needTracker = tracker != null;
-        if (needTracker) {
-            this.updateTracker(describer, totalSubPackageCount, currentPackageNo, Objects.requireNonNull(tracker), compositeByteBuf, jt808RequestHeader, body, checkSum);
-        }
-        final ByteBuf escaped;
+        final ByteBuf encryptedBody;
         try {
-            escaped = this.messageProcessor.doEscapeForSend(compositeByteBuf);
-            if (needTracker) {
-                final Jt808MessageDescriber.Tracker last = Objects.requireNonNull(describer.trackers()).getLast();
-                last.setEscapedHexString("7e" + FormatUtils.toHexString(escaped) + "7e");
-            }
+            // @see https://github.com/hylexus/jt-framework/issues/82
+            encryptedBody = this.encryptionHandler.encryptResponseBody(describer, body);
         } catch (Throwable e) {
-            XtreamBytes.releaseBuf(compositeByteBuf);
+            XtreamBytes.releaseBuf(body);
             throw e;
         }
 
-        if (log.isDebugEnabled()) {
-            log.debug("+ <<<<<<<<<<<<<<< ({}--{}) {}/{}: 7E{}7E",
-                    FormatUtils.toHexString(describer.messageId(), 4),
-                    escaped.readableBytes() + 2,
-                    Math.max(currentPackageNo, 1), Math.max(totalSubPackageCount, 1),
-                    FormatUtils.toHexString(escaped)
-            );
+        final CompositeByteBuf packet = this.compositeWith(encryptedBody);
+        final ByteBuf escaped;
+        try {
+            final int bodyLength = packet.readableBytes();
+            final Jt808RequestHeader header = this.encodeMessageHeader(describer, bodyLength, totalSubPackageCount > 0, totalSubPackageCount, currentPackageNo, flowId);
+            final ByteBuf headerBuf = this.allocator.buffer();
+            try {
+                header.encode(headerBuf);
+            } catch (Throwable e) {
+                XtreamBytes.releaseBuf(headerBuf);
+                throw e;
+            }
+            packet.addComponent(true, 0, headerBuf);
+
+            final byte checkSum = this.messageProcessor.calculateCheckSum(packet);
+            // 校验码作为独立组件加入，避免直接写入触发组合缓冲区扩容。
+            packet.addComponent(true, this.allocator.buffer(1, 1).writeByte(checkSum));
+            packet.resetReaderIndex();
+            if (log.isDebugEnabled()) {
+                log.debug("- <<<<<<<<<<<<<<< ({}--{}) {}/{}: 7E{}7E",
+                        FormatUtils.toHexString(describer.messageId(), 4),
+                        packet.readableBytes() + 2,
+                        Math.max(currentPackageNo, 1), Math.max(totalSubPackageCount, 1),
+                        FormatUtils.toHexString(packet)
+                );
+            }
+            if (tracker != null) {
+                this.updateTracker(describer, totalSubPackageCount, currentPackageNo, tracker, packet, header, bodyLength, checkSum);
+            }
+            escaped = this.messageProcessor.doEscapeForSend(packet);
+        } catch (Throwable e) {
+            XtreamBytes.releaseBuf(packet);
+            throw e;
         }
-        return allocator.compositeBuffer()
-                .addComponent(true, allocator.buffer().writeByte(JtProtocolConstant.PACKAGE_DELIMITER))
-                .addComponent(true, escaped)
-                .addComponent(true, allocator.buffer().writeByte(JtProtocolConstant.PACKAGE_DELIMITER));
+        return this.frameEscapedPacket(tracker, describer, totalSubPackageCount, currentPackageNo, escaped);
+    }
+
+    private CompositeByteBuf frameEscapedPacket(@Nullable CodecTracker tracker, Jt808MessageDescriber describer, int totalSubPackageCount, int currentPackageNo, ByteBuf escaped) {
+        final CompositeByteBuf frame = this.compositeWith(escaped);
+        try {
+            if (tracker != null) {
+                final Jt808MessageDescriber.Tracker last = Objects.requireNonNull(describer.trackers()).getLast();
+                last.setEscapedHexString("7e" + FormatUtils.toHexString(escaped) + "7e");
+            }
+            if (log.isDebugEnabled()) {
+                log.debug("+ <<<<<<<<<<<<<<< ({}--{}) {}/{}: 7E{}7E",
+                        FormatUtils.toHexString(describer.messageId(), 4),
+                        escaped.readableBytes() + 2,
+                        Math.max(currentPackageNo, 1), Math.max(totalSubPackageCount, 1),
+                        FormatUtils.toHexString(escaped)
+                );
+            }
+            frame.addComponent(true, 0, this.allocator.buffer(1).writeByte(JtProtocolConstant.PACKAGE_DELIMITER));
+            frame.addComponent(true, this.allocator.buffer(1).writeByte(JtProtocolConstant.PACKAGE_DELIMITER));
+            return frame;
+        } catch (Throwable e) {
+            XtreamBytes.releaseBuf(frame);
+            throw e;
+        }
+    }
+
+    // 先接管正文或转义结果，后续失败时统一释放。头插只移动一个组件引用。
+    private CompositeByteBuf compositeWith(ByteBuf content) {
+        CompositeByteBuf composite = null;
+        try {
+            // 组包是头、正文、校验码，封帧是分隔符、转义结果、分隔符，各有三个直接子组件。
+            composite = this.allocator.compositeBuffer(3);
+            return composite.addComponent(true, content);
+        } catch (Throwable e) {
+            // 一旦调用 addComponent，由 Netty 负责释放传入的组件。
+            XtreamBytes.releaseBuf(composite == null ? content : composite);
+            throw e;
+        }
     }
 
     private void updateTracker(
             Jt808MessageDescriber describer, int totalSubPackageCount, int currentPackageNo, CodecTracker tracker,
-            ByteBuf message, Jt808RequestHeader jt808RequestHeader, ByteBuf body, byte checkSum) {
+            ByteBuf message, Jt808RequestHeader jt808RequestHeader, int bodyLength, byte checkSum) {
 
         final Jt808MessageDescriber.Tracker responseTracker = new Jt808MessageDescriber.Tracker();
         Objects.requireNonNull(describer.trackers()).add(responseTracker);
@@ -210,13 +262,13 @@ public class DefaultJt808ResponseEncoder implements Jt808ResponseEncoder {
                 .setStatus(CodecTraceStatus.SUCCESS);
 
         // 1. header
-        final int headerLength = message.readableBytes() - body.readableBytes() - 1;
+        final int headerLength = message.readableBytes() - bodyLength - 1;
         final CodecTraceNode headerNode = addVirtualEntity(details.getRoot(), "header", "消息头", message, 0, headerLength);
         copyChildren(headerTracker.getTrace().getRoot(), headerNode, 0);
 
         // 2. body
         final int bodyStart = headerLength;
-        final int bodyEnd = bodyStart + body.readableBytes();
+        final int bodyEnd = bodyStart + bodyLength;
         if (totalSubPackageCount == 0 && currentPackageNo == 0) {
             final CodecTraceNode bodyNode = addVirtualEntity(details.getRoot(), "body", "消息体", message, bodyStart, bodyEnd);
             copyChildren(tracker.getTrace().getRoot(), bodyNode, bodyStart);
@@ -294,12 +346,12 @@ public class DefaultJt808ResponseEncoder implements Jt808ResponseEncoder {
         return buffer;
     }
 
-    private Jt808RequestHeader encodeMessageHeader(Jt808MessageDescriber response, ByteBuf body, boolean hasSubPackage, int totalSubPkgCount, int currentSubPkgNo, int flowId) {
+    private Jt808RequestHeader encodeMessageHeader(Jt808MessageDescriber response, int bodyLength, boolean hasSubPackage, int totalSubPkgCount, int currentSubPkgNo, int flowId) {
         return Jt808RequestHeader.newBuilder()
                 .version(response.version())
                 .messageId(response.messageId())
                 .messageBodyProps(Jt808RequestHeader.Jt808MessageBodyProps.newBuilder()
-                        .messageBodyLength(body.readableBytes())
+                        .messageBodyLength(bodyLength)
                         .encryptionType(response.encryptionType())
                         .hasSubPackage(hasSubPackage)
                         .versionIdentifier(response.version())
@@ -312,7 +364,6 @@ public class DefaultJt808ResponseEncoder implements Jt808ResponseEncoder {
                 .build();
     }
 
-    @SuppressWarnings("LombokGetterMayBeUsed")
     public static class Header {
         @SuppressWarnings({"unused", "NullAway.Init"})
         public Header() {

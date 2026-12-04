@@ -133,7 +133,7 @@ public class Jt808DashboardCodecServiceImpl implements Jt808DashboardCodecServic
                 XtreamBytes.releaseBuf(source);
             }
         }
-        final List<DecodedMessageMetadata> tempList = dto.getHexString().stream().map(this::parse).sorted(Comparator.comparing(it -> it.getHeader().subPackage().currentPackageNo())).toList();
+        final List<DecodedMessageMetadata> tempList = this.parseSubPackages(dto.getHexString());
         final Jt808RequestHeader firstHeader = tempList.getFirst().getHeader();
         int mergedBodyLength = 0;
         final CompositeByteBuf bodyBytes = ByteBufAllocator.DEFAULT.compositeBuffer();
@@ -192,6 +192,35 @@ public class Jt808DashboardCodecServiceImpl implements Jt808DashboardCodecServic
         } finally {
             XtreamBytes.releaseBuf(source);
         }
+    }
+
+    private List<DecodedMessageMetadata> parseSubPackages(List<String> frames) {
+        final List<DecodedMessageMetadata> parts = frames.stream().map(this::parse).toList();
+        final Jt808RequestHeader first = parts.getFirst().getHeader();
+        final Set<Integer> sequenceNumbers = new HashSet<>();
+        for (final DecodedMessageMetadata part : parts) {
+            final Jt808RequestHeader header = part.getHeader();
+            final Jt808RequestHeader.Jt808SubPackageProps subPackage = header.subPackage();
+            if (!header.messageBodyProps().hasSubPackage() || subPackage == null) {
+                throw new XtreamBadRequestException("合并分包时不能混入完整报文");
+            }
+            if (header.messageId() != first.messageId() || header.version() != first.version()
+                    || !header.terminalId().equals(first.terminalId())
+                    || header.messageBodyProps().encryptionType() != first.messageBodyProps().encryptionType()) {
+                throw new XtreamBadRequestException("只能合并同一组的分包");
+            }
+            if (subPackage.totalSubPackageCount() != frames.size()) {
+                throw new XtreamBadRequestException("分包数量不一致，声明 %d 个，收到 %d 个"
+                        .formatted(subPackage.totalSubPackageCount(), frames.size()));
+            }
+            final int sequence = subPackage.currentPackageNo();
+            if (sequence < 1 || sequence > frames.size() || !sequenceNumbers.add(sequence)) {
+                throw new XtreamBadRequestException("分包序号越界或重复: " + sequence);
+            }
+        }
+        return parts.stream()
+                .sorted(Comparator.comparingInt(it -> Objects.requireNonNull(it.getHeader().subPackage()).currentPackageNo()))
+                .toList();
     }
 
     @Override

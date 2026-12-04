@@ -19,12 +19,25 @@ package io.github.hylexus.xtream.codec.ext.jt808.codec.impl;
 import io.github.hylexus.xtream.codec.common.utils.FormatUtils;
 import io.github.hylexus.xtream.codec.common.utils.XtreamBytes;
 import io.github.hylexus.xtream.codec.ext.jt808.codec.Jt808BytesProcessor;
+import io.github.hylexus.xtream.codec.ext.jt808.exception.Jt808MessageEscapeException;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufAllocator;
+import io.netty.buffer.Unpooled;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
+import java.util.HexFormat;
+
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * @author hylexus
@@ -70,6 +83,92 @@ class DefaultJt808BytesProcessorTest {
         assertEquals("7d0200000000", escapeForSend("7e00000000"));
 
         assertEquals("7d012200000000", escapeForSend("7d2200000000"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "true, 7d7e117d02227d01, 6, 117e22",
+            "false, 7e7d117e227d, 5, 117d0222",
+            "true, 7d0211227d01, 4, 1122",
+            "false, 7d7e11227e, 4, 1122",
+    })
+    void escapesOnlyReadableBytes(boolean receive, String hex, int end, String expected) {
+        final ByteBuf payload = Unpooled.wrappedBuffer(HexFormat.of().parseHex(hex)).setIndex(2, end);
+        try {
+            final ByteBuf result = receive
+                    ? this.jt808BytesProcessor.doEscapeForReceive(payload)
+                    : this.jt808BytesProcessor.doEscapeForSend(payload.retain());
+            try {
+                assertEquals(expected, FormatUtils.toHexString(result));
+                assertEquals(2, payload.readerIndex());
+                assertEquals(end, payload.writerIndex());
+            } finally {
+                result.release();
+            }
+            assertEquals(1, payload.refCnt());
+        } finally {
+            if (payload.refCnt() > 0) {
+                payload.release(payload.refCnt());
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {4, 8})
+    void rejectsTrailingEscapeMarkerWithinReadableBytes(int capacity) {
+        final ByteBuf payload = Unpooled.buffer(capacity, capacity).writeZero(capacity).clear().writeInt(0x117d027d);
+        try {
+            assertThrows(Jt808MessageEscapeException.class, () -> this.jt808BytesProcessor.doEscapeForReceive(payload).release());
+            assertEquals(1, payload.refCnt());
+            assertEquals("117d027d", FormatUtils.toHexString(payload));
+        } finally {
+            if (payload.refCnt() > 0) {
+                payload.release(payload.refCnt());
+            }
+        }
+    }
+
+    @Test
+    void receiveAllocationFailureReleasesTemporaryComponents() {
+        final var allocator = mock(ByteBufAllocator.class);
+        final var processor = new DefaultJt808BytesProcessor(allocator);
+        final var failure = new IllegalStateException("分配反转义结果失败");
+        final ByteBuf payload = Unpooled.wrappedBuffer(HexFormat.of().parseHex("117d01227d0233"));
+        final ByteBuf first = Unpooled.buffer(1);
+        final ByteBuf second = Unpooled.buffer(1);
+        try {
+            when(allocator.buffer()).thenReturn(first, second);
+            when(allocator.compositeBuffer(anyInt())).thenThrow(failure);
+
+            assertSame(failure, assertThrows(IllegalStateException.class, () -> processor.doEscapeForReceive(payload)));
+            assertAll(
+                    () -> assertEquals(1, payload.refCnt(), "原始报文"),
+                    () -> assertEquals(0, first.refCnt(), "第一个还原组件"),
+                    () -> assertEquals(0, second.refCnt(), "第二个还原组件")
+            );
+            assertEquals("117d01227d0233", FormatUtils.toHexString(payload));
+        } finally {
+            if (payload.refCnt() > 0) {
+                payload.release(payload.refCnt());
+            }
+            XtreamBytes.releaseBuf(first);
+            XtreamBytes.releaseBuf(second);
+        }
+    }
+
+    @Test
+    void checksumPreservesIndicesAndReaderMark() {
+        final ByteBuf payload = Unpooled.wrappedBuffer(HexFormat.of().parseHex("aabb1122cc"))
+                .setIndex(1, 4).markReaderIndex().skipBytes(1);
+        try {
+            assertEquals(0x33, this.jt808BytesProcessor.calculateCheckSum(payload));
+            assertEquals(2, payload.readerIndex());
+            assertEquals(4, payload.writerIndex());
+            payload.resetReaderIndex();
+            assertEquals(1, payload.readerIndex());
+        } finally {
+            payload.release();
+        }
     }
 
     String escapeForReceive(String hex) {

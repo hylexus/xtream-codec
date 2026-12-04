@@ -23,6 +23,7 @@ import io.github.hylexus.xtream.codec.ext.jt808.codec.Jt808BytesProcessor;
 import io.github.hylexus.xtream.codec.ext.jt808.exception.Jt808MessageEscapeException;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufAllocator;
+import io.netty.buffer.CompositeByteBuf;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -45,11 +46,9 @@ public class DefaultJt808BytesProcessor implements Jt808BytesProcessor {
 
     @Override
     public ByteBuf doEscapeForReceive(ByteBuf byteBuf) throws Jt808MessageEscapeException {
-        final int readableBytes = byteBuf.readableBytes();
-
-        final byte delimiter = 0x7d;
+        final int end = byteBuf.writerIndex();
         int from = byteBuf.readerIndex();
-        int indexOf = byteBuf.indexOf(from, readableBytes, delimiter);
+        int indexOf = byteBuf.indexOf(from, end, BYTE_7D);
         if (indexOf < 0) {
             return byteBuf.retain();
         }
@@ -57,83 +56,82 @@ public class DefaultJt808BytesProcessor implements Jt808BytesProcessor {
         final List<ByteBuf> byteBufList = new ArrayList<>();
         try {
             do {
-                if (from == 0 && indexOf > 0) {
-                    byteBufList.add(byteBuf.retainedSlice(from, indexOf));
+                if (indexOf + 1 == end) {
+                    throw new Jt808MessageEscapeException("Incomplete JT/T 808 escape sequence at the end of the frame");
                 }
-                final byte current = byteBuf.getByte(indexOf);
-                final byte next = byteBuf.getByte(indexOf + 1);
-                if (current == 0x7d) {
-                    if (next == 0x01) {
-                        // xxx7D01xxx --> xxx7Dxxx
-                        byteBufList.add(allocator.buffer().writeByte(0x7d));
-                        from = indexOf + 2;
-                    } else if (next == 0x02) {
-                        // xxx7D02xxx --> xxx7Exxx
-                        byteBufList.add(allocator.buffer().writeByte(0x7e));
-                        from = indexOf + 2;
-                    } else {
-                        log.warn("0x7d should be followed by 0x01 or 0x02, but 0x{}", FormatUtils.toHexString(next));
-                        byteBufList.add(allocator.buffer().writeByte(0x7d));
-                        from = indexOf + 1;
-                    }
-                }
-                indexOf = byteBuf.indexOf(from, readableBytes, delimiter);
                 if (from < indexOf) {
                     byteBufList.add(byteBuf.retainedSlice(from, indexOf - from));
                 }
-            } while (from < readableBytes && indexOf > 0);
+                final byte next = byteBuf.getByte(indexOf + 1);
+                final byte restored;
+                if (next == 0x01 || next == 0x02) {
+                    restored = next == 0x01 ? BYTE_7D : BYTE_7E;
+                    from = indexOf + 2;
+                } else {
+                    log.warn("0x7d should be followed by 0x01 or 0x02, but 0x{}", FormatUtils.toHexString(next));
+                    restored = BYTE_7D;
+                    from = indexOf + 1;
+                }
+                byteBufList.add(this.allocator.buffer().writeByte(restored));
+            } while ((indexOf = byteBuf.indexOf(from, end, BYTE_7D)) >= 0);
 
-            if (from < readableBytes) {
-                byteBufList.add(byteBuf.retainedSlice(from, readableBytes - from));
+            if (from < end) {
+                byteBufList.add(byteBuf.retainedSlice(from, end - from));
             }
         } catch (Throwable e) {
-            // 发生异常时将内部 component 释放掉
             XtreamBytes.releaseBufList(byteBufList);
             throw e;
         }
-        return allocator.compositeBuffer(byteBufList.size()).addComponents(true, byteBufList);
+        return this.compose(byteBufList);
     }
 
     @Override
     public ByteBuf doEscapeForSend(ByteBuf byteBuf) throws Jt808MessageEscapeException {
-        int readableBytes = byteBuf.readableBytes();
-        int from = 0;
-        int indexOf = nextIndexOf(byteBuf, from, readableBytes);
+        final int end = byteBuf.writerIndex();
+        int from = byteBuf.readerIndex();
+        int indexOf = this.nextIndexOf(byteBuf, from, end);
         if (indexOf < 0) {
             return byteBuf;
         }
 
         final List<ByteBuf> bufList = new ArrayList<>();
-        boolean hasError = false;
         try {
             do {
                 if (from < indexOf) {
                     bufList.add(byteBuf.retainedSlice(from, indexOf - from));
                 }
-                final byte current = byteBuf.getByte(indexOf);
-                if (current == BYTE_7D) {
-                    bufList.add(allocator.buffer().writeByte(0x7d).writeByte(0x01));
-                } else if (current == BYTE_7E) {
-                    bufList.add(allocator.buffer().writeByte(0x7d).writeByte(0x02));
-                }
+                final int escapeCode = byteBuf.getByte(indexOf) == BYTE_7D ? 0x01 : 0x02;
+                bufList.add(this.allocator.buffer().writeByte(BYTE_7D).writeByte(escapeCode));
                 from = indexOf + 1;
-            } while (from < readableBytes && (indexOf = nextIndexOf(byteBuf, from, readableBytes)) > 0);
+            } while ((indexOf = this.nextIndexOf(byteBuf, from, end)) >= 0);
 
-            // 确保添加剩余的数据
-            if (from < readableBytes) {
-                bufList.add(byteBuf.retainedSlice(from, readableBytes - from));
+            if (from < end) {
+                bufList.add(byteBuf.retainedSlice(from, end - from));
             }
         } catch (Throwable throwable) {
-            hasError = true;
-            // 发生异常时将内部 component 释放掉
             XtreamBytes.releaseBufList(bufList);
             throw throwable;
-        } finally {
-            if (!hasError) {
-                XtreamBytes.releaseBuf(byteBuf);
-            }
         }
-        return allocator.compositeBuffer(bufList.size()).addComponents(true, bufList);
+        final CompositeByteBuf escaped = this.compose(bufList);
+        XtreamBytes.releaseBuf(byteBuf);
+        return escaped;
+    }
+
+    private CompositeByteBuf compose(List<ByteBuf> components) {
+        final CompositeByteBuf result;
+        try {
+            result = this.allocator.compositeBuffer(components.size());
+        } catch (Throwable throwable) {
+            XtreamBytes.releaseBufList(components);
+            throw throwable;
+        }
+        try {
+            // Netty 接管列表中的组件。添加失败时由 Netty 释放未添加的组件。
+            return result.addComponents(true, components);
+        } catch (Throwable throwable) {
+            XtreamBytes.releaseBuf(result);
+            throw throwable;
+        }
     }
 
 
@@ -154,11 +152,11 @@ public class DefaultJt808BytesProcessor implements Jt808BytesProcessor {
 
     @Override
     public byte calculateCheckSum(ByteBuf byteBuf) {
+        final int end = byteBuf.writerIndex();
         byte sum = 0;
-        while (byteBuf.isReadable()) {
-            sum ^= byteBuf.readByte();
+        for (int index = byteBuf.readerIndex(); index < end; index++) {
+            sum ^= byteBuf.getByte(index);
         }
-        byteBuf.resetReaderIndex();
         return sum;
     }
 }
