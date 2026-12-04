@@ -53,7 +53,7 @@ public class DefaultXtreamCommandSender implements XtreamCommandSender<XtreamSes
 
     @Override
     public Mono<Void> sendByteBuf(String sessionId, Publisher<? extends ByteBuf> data) {
-        return getSession(sessionId)
+        return Mono.defer(() -> this.getSession(sessionId))
                 .flatMap(session -> {
                     // ...
                     return session.writeWith(data).then();
@@ -62,7 +62,8 @@ public class DefaultXtreamCommandSender implements XtreamCommandSender<XtreamSes
 
     @Override
     public Mono<Void> sendObject(int version, String sessionId, Publisher<Object> data) {
-        return this.getSession(sessionId).flatMap(session -> {
+        return Mono.defer(() -> this.getSession(sessionId)).flatMap(session -> {
+            // ...
             return Flux.from(data)
                     .flatMap(message -> {
                         // 等出站订阅后再编码，避免写入被拒绝时提前分配缓冲区。

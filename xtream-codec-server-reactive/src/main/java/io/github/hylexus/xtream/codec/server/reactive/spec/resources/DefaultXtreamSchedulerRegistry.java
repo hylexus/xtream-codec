@@ -113,6 +113,9 @@ public class DefaultXtreamSchedulerRegistry implements XtreamSchedulerRegistry {
     @Override
     public synchronized boolean registerScheduler(SchedulerConfig config, Scheduler scheduler) {
         final String name = config.name();
+        if (this.schedulerMap.containsKey(name)) {
+            return false;
+        }
         final Scheduler v = this.schedulerMap.putIfAbsent(name, this.wrapper.apply(config, scheduler));
         final boolean registered = v == null;
         if (registered) {
@@ -122,7 +125,7 @@ public class DefaultXtreamSchedulerRegistry implements XtreamSchedulerRegistry {
     }
 
     @Override
-    public boolean removeScheduler(String name) {
+    public synchronized boolean removeScheduler(String name) {
         if (SCHEDULER_NAME_REQUEST_DISPATCHER.equals(name) || SCHEDULER_NAME_BLOCKING.equals(name) || SCHEDULER_NAME_NON_BLOCKING.equals(name) || SCHEDULER_NAME_EVENT_PUBLISHER.equals(name)) {
             throw new UnsupportedOperationException("Cannot remove default scheduler");
         }

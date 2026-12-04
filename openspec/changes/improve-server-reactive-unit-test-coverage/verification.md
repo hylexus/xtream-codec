@@ -333,3 +333,18 @@ JT/T 1078 starter 及共享模块测试的 Checkstyle、Error Prone 编译和许
 | JT/T 808 独立压测服务 | 22 | — | — |
 
 全量回归无失败、错误或跳过。前三个模块的 Checkstyle 和许可头检查通过，构建启用了 Error Prone。两个覆盖率报告保存在各模块的 `build/reports/jacoco/test/submit-review-fixes.xml`。OpenSpec 严格校验和差异空白检查通过。
+
+## 通用下发、调度器注册与会话监听器
+
+修复前运行 6 个定向用例。`sendByteBuf` 和 `sendObject` 在旧会话关闭后仍写向旧会话，涵盖同 ID 重建和订阅时会话缺失共 4 个失败场景。同名调度器注册返回 `false`，但包装器被调用两次，另有 1 个用例失败。会话监听器异常隔离用例通过。
+
+修复后，两个下发入口均在订阅时查找会话。同 ID 重建后只写入新会话。缺失会话时返回错误，未订阅正文。同名调度器仅在首次注册时包装，移除后调度器与配置均不可查。监听器异常隔离用例确认后续监听器分别收到一次创建和关闭通知，TCP 会话计数归零、内嵌通道关闭。新增用例使用内嵌通道和模拟出站，无需绑定端口。6 个定向用例全部通过。
+
+| 模块 | 通过用例 | 失败 / 错误 / 跳过 |
+| --- | ---: | ---: |
+| `xtream-codec-server-reactive` | 120 | 0 / 0 / 0 |
+| JT/T 808 reactive starter | 398 | 0 / 0 / 0 |
+| JT/T 1078 reactive starter | 19 | 0 / 0 / 0 |
+| JT/T 808 独立压测服务 | 22 | 0 / 0 / 0 |
+
+共享模块在 Gradle 9.9.3 和 JDK 21 下运行 `check` 和 `checkLicenses`，Checkstyle、Error Prone 编译和许可头检查通过。使用 JaCoCo 0.8.13 重跑模块测试，行覆盖率为 1,278 / 1,640（77.93%），分支覆盖率为 276 / 346（79.77%）。覆盖率 XML 位于模块的 `build/reports/jacoco/test/session-and-registry.xml`。OpenSpec 严格校验和 `git diff --check` 通过。

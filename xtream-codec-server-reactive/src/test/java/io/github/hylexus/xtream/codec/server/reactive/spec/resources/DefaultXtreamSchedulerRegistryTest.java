@@ -16,16 +16,20 @@
 
 package io.github.hylexus.xtream.codec.server.reactive.spec.resources;
 
+import io.github.hylexus.xtream.codec.server.reactive.spec.XtreamSchedulerRegistry.SchedulerConfig;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import reactor.core.scheduler.Scheduler;
 import reactor.core.scheduler.Schedulers;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static io.github.hylexus.xtream.codec.server.reactive.spec.XtreamSchedulerRegistry.SCHEDULER_NAME_BLOCKING;
+import static io.github.hylexus.xtream.codec.server.reactive.spec.XtreamSchedulerRegistry.SCHEDULER_NAME_EVENT_PUBLISHER;
 import static io.github.hylexus.xtream.codec.server.reactive.spec.XtreamSchedulerRegistry.SCHEDULER_NAME_NON_BLOCKING;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -79,6 +83,35 @@ class DefaultXtreamSchedulerRegistryTest {
         assertFalse(registry.registerScheduler(schedulerName, scheduler2));
         assertEquals(Optional.of(scheduler), registry.getScheduler(schedulerName));
         assertEquals(4, registry.asMapView().size());
+    }
+
+    @Test
+    void duplicateSchedulerRegistrationSkipsWrappingAndKeepsOriginalConfig() {
+        final List<SchedulerConfig> wrapped = new ArrayList<>();
+        final var registry = new DefaultXtreamSchedulerRegistry(List.of(defaults -> {
+            defaults.registerScheduler(SCHEDULER_NAME_BLOCKING, this.defaultBlockingScheduler);
+            defaults.registerScheduler(SCHEDULER_NAME_NON_BLOCKING, this.defaultNonBlockingScheduler);
+            defaults.registerScheduler(SCHEDULER_NAME_EVENT_PUBLISHER, this.eventPublisherScheduler);
+        }), (config, scheduler) -> {
+            wrapped.add(config);
+            return scheduler;
+        });
+        wrapped.clear();
+
+        final String name = "custom";
+        final var original = SchedulerConfig.ofDefault(name);
+        final var duplicate = SchedulerConfig.newBuilder().name(name).metricsEnabled(true).metricsPrefix("duplicate").build();
+        final Scheduler scheduler = Schedulers.immediate();
+
+        assertTrue(registry.registerScheduler(original, scheduler));
+        assertFalse(registry.registerScheduler(duplicate, this.defaultBlockingScheduler));
+        assertEquals(List.of(original), wrapped);
+        assertSame(scheduler, registry.getScheduler(name).orElseThrow());
+        assertSame(original, registry.getSchedulerConfig(name).orElseThrow());
+
+        assertTrue(registry.removeScheduler(name));
+        assertTrue(registry.getScheduler(name).isEmpty());
+        assertTrue(registry.getSchedulerConfig(name).isEmpty());
     }
 
     @Test

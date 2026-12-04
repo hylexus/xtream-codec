@@ -16,16 +16,22 @@
 
 package io.github.hylexus.xtream.codec.server.reactive.spec.impl;
 
+import io.github.hylexus.xtream.codec.core.EntityCodec;
 import io.github.hylexus.xtream.codec.server.reactive.spec.*;
 import io.github.hylexus.xtream.codec.server.reactive.spec.domain.values.UdpSessionIdleStateCheckerProps;
 import io.github.hylexus.xtream.codec.server.reactive.spec.exception.SessionCreationRejectedException;
 import io.github.hylexus.xtream.codec.server.reactive.spec.exception.SessionCreationRejectedException.Reason;
+import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufAllocator;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.embedded.EmbeddedChannel;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.reactivestreams.Publisher;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.netty.Connection;
 import reactor.netty.NettyOutbound;
@@ -40,6 +46,7 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
@@ -86,6 +93,49 @@ class SessionLifecycleTest {
             assertEquals(0, manager.count());
             assertEquals(0, manager.countTcp());
             assertEquals(1, manager.closed.get());
+        }
+    }
+
+    @Test
+    void listenerFailuresDoNotSkipLaterNotificationsOrConnectionCleanup() {
+        final var manager = new DefaultXtreamSessionManager(false, null, ignored -> "same");
+        final List<XtreamSession> created = new ArrayList<>();
+        final List<XtreamSession> closed = new ArrayList<>();
+        manager.addListener(new XtreamSessionEventListener<>() {
+            @Override
+            public void afterSessionCreate(XtreamSession session) {
+                throw new IllegalStateException("创建回调失败");
+            }
+
+            @Override
+            public void beforeSessionClose(XtreamSession session, SessionCloseReason reason) {
+                throw new IllegalStateException("关闭回调失败");
+            }
+        });
+        manager.addListener(new XtreamSessionEventListener<>() {
+            @Override
+            public void afterSessionCreate(XtreamSession session) {
+                created.add(session);
+            }
+
+            @Override
+            public void beforeSessionClose(XtreamSession session, SessionCloseReason reason) {
+                assertSame(REASON, reason);
+                closed.add(session);
+            }
+        });
+        try (final Fixture fixture = fixture(manager, "same", XtreamInbound.Type.TCP)) {
+            final var session = manager.createSession("same", fixture.exchange()).block();
+            assertNotNull(session);
+            assertEquals(List.of(session), created);
+            assertEquals(1, manager.countTcp());
+
+            session.invalidate(REASON);
+
+            assertEquals(List.of(session), closed);
+            assertNull(manager.getSessionById("same").block());
+            assertEquals(0, manager.countTcp());
+            assertFalse(fixture.channel().isActive());
         }
     }
 
@@ -177,6 +227,52 @@ class SessionLifecycleTest {
             assertSame(replacement, manager.getSessionById("same").block());
             assertEquals(1, manager.countTcp());
             assertEquals(1, manager.closed.get());
+        }
+    }
+
+    @ParameterizedTest(name = "raw={0}, replace={1}")
+    @CsvSource({"true,true", "true,false", "false,true", "false,false"})
+    void commandSenderLooksUpTheCurrentSessionOnSubscription(boolean raw, boolean replace) {
+        final List<String> writes = new ArrayList<>();
+        final var manager = new DefaultXtreamSessionManager(false, null, ignored -> "same") {
+            @Override
+            protected XtreamSession doCreateSession(String id, XtreamExchange exchange) {
+                final var response = exchange.response();
+                return new DefaultXtreamSession(id, response.type(), response.outbound(), response.remoteAddress(), this) {
+                    @Override
+                    public Mono<Void> writeWith(Publisher<? extends ByteBuf> body) {
+                        writes.add(exchange.request().requestId());
+                        return Flux.from(body).doOnNext(ByteBuf::release).then();
+                    }
+                };
+            }
+        };
+        final var sender = new DefaultXtreamCommandSender(ByteBufAllocator.DEFAULT, manager, EntityCodec.DEFAULT);
+        final AtomicBoolean subscribed = new AtomicBoolean();
+        final Mono<ByteBuf> data = Mono.fromSupplier(() -> Unpooled.buffer(1).writeByte(42))
+                .doOnSubscribe(ignored -> subscribed.set(true));
+        final Duration timeout = Duration.ofSeconds(2);
+        try (
+                final Fixture old = fixture(manager, "old", XtreamInbound.Type.TCP);
+                final Fixture replacement = fixture(manager, "new", XtreamInbound.Type.TCP)
+        ) {
+            assertNotNull(manager.createSession("same", old.exchange()).block(timeout));
+            final Mono<Void> send = raw
+                    ? sender.sendByteBuf("same", data)
+                    : sender.sendObject(7, "same", data.cast(Object.class));
+            assertTrue(manager.closeSessionById("same", REASON));
+
+            if (replace) {
+                assertNotNull(manager.createSession("same", replacement.exchange()).block(timeout));
+                send.block(timeout);
+                assertEquals(List.of("new"), writes);
+                assertTrue(subscribed.get());
+            } else {
+                final var error = assertThrows(IllegalArgumentException.class, () -> send.block(timeout));
+                assertTrue(error.getMessage().contains("same"));
+                assertTrue(writes.isEmpty());
+                assertFalse(subscribed.get());
+            }
         }
     }
 
