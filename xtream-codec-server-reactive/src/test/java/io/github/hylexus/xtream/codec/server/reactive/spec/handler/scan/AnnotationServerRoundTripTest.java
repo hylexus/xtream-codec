@@ -63,7 +63,6 @@ import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -174,7 +173,7 @@ class AnnotationServerRoundTripTest {
 
     private static final class TcpFixture implements AutoCloseable {
         private final Handler handler = new Handler();
-        private final AtomicReference<InetSocketAddress> address = new AtomicReference<>();
+        private final CompletableFuture<InetSocketAddress> address = new CompletableFuture<>();
         private final CompletableFuture<Throwable> routingError = new CompletableFuture<>();
         private final CompletableFuture<XtreamSessionEventListener.SessionCloseReason> closed = new CompletableFuture<>();
         private final CompletableFuture<XtreamRequest> dispatched = new CompletableFuture<>();
@@ -196,7 +195,7 @@ class AnnotationServerRoundTripTest {
                 }
             });
             this.server = XtreamServers.tcp().name("annotation-test").bind("127.0.0.1", 0)
-                    .customize(tcp -> tcp.runOn(this.loops, false).doOnBound(bound -> this.address.set((InetSocketAddress) bound.address())))
+                    .customize(tcp -> tcp.runOn(this.loops, false).doOnBound(bound -> this.address.complete((InetSocketAddress) bound.address())))
                     .pipeline(pipeline -> pipeline.addFirst(new FixedLengthFrameDecoder(2)))
                     .dispatch(dispatch -> dispatch.sessionManager(this.sessions)
                             .addFilter((exchange, chain) -> {
@@ -218,11 +217,10 @@ class AnnotationServerRoundTripTest {
             }
         }
 
-        private Socket connect() throws IOException {
+        private Socket connect() throws Exception {
+            final var bound = this.address.get(2, TimeUnit.SECONDS);
             final var socket = new Socket();
             try {
-                final var bound = this.address.get();
-                assertNotNull(bound);
                 socket.connect(bound, 2000);
                 socket.setSoTimeout(2000);
                 return socket;

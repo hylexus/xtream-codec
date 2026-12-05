@@ -33,7 +33,6 @@ import io.netty.channel.ChannelOutboundHandlerAdapter;
 import io.netty.channel.ChannelPromise;
 import io.netty.handler.codec.FixedLengthFrameDecoder;
 import org.jspecify.annotations.NullMarked;
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import reactor.core.Scannable;
 import reactor.core.publisher.Flux;
@@ -43,7 +42,6 @@ import reactor.core.publisher.Sinks;
 import reactor.core.scheduler.Scheduler;
 import reactor.core.scheduler.Schedulers;
 import reactor.netty.ChannelBindException;
-import reactor.netty.Connection;
 import reactor.netty.resources.LoopResources;
 
 import java.io.IOException;
@@ -61,6 +59,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
+import static java.util.Objects.requireNonNull;
 import static org.junit.jupiter.api.Assertions.*;
 
 @NullMarked
@@ -70,18 +69,17 @@ class XtreamTransportLifecycleTest {
     @Test
     void defaultTcpSessionManagerDoesNotScheduleUdpIdleChecks() throws Exception {
         final var loops = LoopResources.create("tcp-default-session-test", 1, true);
-        final var address = new AtomicReference<InetSocketAddress>();
         final var received = new CompletableFuture<DefaultXtreamSession>();
         final SimpleXtreamRequestHandler handler = exchange -> exchange.session()
                 .doOnNext(session -> received.complete((DefaultXtreamSession) session)).then();
         final var server = XtreamServers.tcp().bind("127.0.0.1", 0)
-                .customize(netty -> netty.runOn(loops, false).doOnBound(bound -> address.set((InetSocketAddress) bound.address())))
+                .customize(netty -> netty.runOn(loops, false))
                 .dispatch(builder -> builder.addHandlerMapping(exchange -> Mono.just(handler)).enableBuiltinHandlers(EntityCodec.DEFAULT))
                 .build();
         try {
             server.start();
             try (var client = new Socket()) {
-                client.connect(address.get(), SOCKET_TIMEOUT_MILLIS);
+                client.connect(boundAddress(server), SOCKET_TIMEOUT_MILLIS);
                 client.getOutputStream().write(1);
                 final var sessions = (DefaultXtreamSessionManager) received.get(2, TimeUnit.SECONDS).sessionManager;
                 try {
@@ -102,11 +100,9 @@ class XtreamTransportLifecycleTest {
         final var received = new CompletableFuture<DefaultXtreamSession>();
         final SimpleXtreamRequestHandler handler = exchange -> exchange.session()
                 .doOnNext(session -> received.complete((DefaultXtreamSession) session)).then();
-        final var address = new AtomicReference<InetSocketAddress>();
         try (var probe = new SessionCheckerProbe()) {
             final var server = XtreamServers.udp().bind("127.0.0.1", 0)
-                    .customize(netty -> netty.port(port.get()).runOn(loops, false)
-                            .doOnBound(bound -> address.set((InetSocketAddress) bound.address())))
+                    .customize(netty -> netty.port(port.get()).runOn(loops, false))
                     .dispatch(builder -> builder.addHandlerMapping(exchange -> Mono.just(handler)).enableBuiltinHandlers(EntityCodec.DEFAULT))
                     .build();
             try (var occupied = udpClient(); var client = udpClient()) {
@@ -117,7 +113,7 @@ class XtreamTransportLifecycleTest {
 
                 port.set(0);
                 server.start();
-                send(client, address.get(), 1);
+                send(client, boundAddress(server), 1);
                 final var manager = received.get(2, TimeUnit.SECONDS).sessionManager;
                 try {
                     assertTrue(activeAfterFailure.isEmpty(), () -> "绑定失败后仍运行的检查任务数 " + activeAfterFailure.size());
@@ -133,28 +129,27 @@ class XtreamTransportLifecycleTest {
     @Test
     void defaultUdpSessionCheckerStopsAndResumesExpiryAfterRestart() throws Exception {
         final var loops = LoopResources.create("udp-default-session-test", 1, true);
-        final var bound = new AtomicReference<Connection>();
         final var received = new AtomicReference<>(new CompletableFuture<DefaultXtreamSession>());
         final SimpleXtreamRequestHandler handler = exchange -> exchange.session()
                 .doOnNext(session -> received.get().complete((DefaultXtreamSession) session)).then();
         try (var probe = new SessionCheckerProbe()) {
             final var server = XtreamServers.udp().bind("127.0.0.1", 0)
-                    .customize(netty -> netty.runOn(loops, false).doOnBound(bound::set))
+                    .customize(netty -> netty.runOn(loops, false))
                     .dispatch(builder -> builder.addHandlerMapping(exchange -> Mono.just(handler)).enableBuiltinHandlers(EntityCodec.DEFAULT))
                     .build();
             try (var client = udpClient()) {
                 server.start();
-                send(client, (InetSocketAddress) bound.get().channel().localAddress(), 1);
+                send(client, boundAddress(server), 1);
                 final var first = received.get().get(2, TimeUnit.SECONDS);
                 try {
                     assertEquals(1, probe.active().size());
-                    stopUdpAndAwaitCleanup(server, bound.get());
+                    stopUdpAndAwaitCleanup(server);
                     assertTrue(probe.active().isEmpty());
 
                     final var next = new CompletableFuture<DefaultXtreamSession>();
                     received.set(next);
                     server.start();
-                    send(client, (InetSocketAddress) bound.get().channel().localAddress(), 2);
+                    send(client, boundAddress(server), 2);
                     final var restarted = next.get(2, TimeUnit.SECONDS);
                     final var expired = new CompletableFuture<XtreamSession>();
                     restarted.sessionManager.addListener(new XtreamSessionEventListener<>() {
@@ -170,7 +165,7 @@ class XtreamTransportLifecycleTest {
                     restarted.lastCommunicateTime(Instant.EPOCH);
                     assertSame(restarted, expired.get(15, TimeUnit.SECONDS));
                     assertEquals(0, restarted.sessionManager.countUdp());
-                    stopUdpAndAwaitCleanup(server, bound.get());
+                    stopUdpAndAwaitCleanup(server);
                     assertTrue(probe.active().isEmpty());
                 } finally {
                     first.sessionManager.shutdown();
@@ -184,7 +179,6 @@ class XtreamTransportLifecycleTest {
     @Test
     void tcpPeerDisconnectReleasesEachOutboundReferenceOnce() throws Exception {
         final var loops = LoopResources.create("tcp-outbound-cancel-test", 1, true);
-        final var address = new AtomicReference<@Nullable InetSocketAddress>();
         final var sessions = new DefaultXtreamSessionManager(false, null, new XtreamSessionIdGenerator.DefalutXtreamSessionIdGenerator());
         final var written = Unpooled.directBuffer(1).writeByte(11).retain();
         final var inFlight = Unpooled.directBuffer(1).writeByte(12).retain();
@@ -201,7 +195,7 @@ class XtreamTransportLifecycleTest {
             return exchange.response().writeWith(body).doFinally(terminated::complete);
         };
         final var server = XtreamServers.tcp().bind("127.0.0.1", 0)
-                .customize(netty -> netty.runOn(loops, false).doOnBound(bound -> address.set((InetSocketAddress) bound.address())))
+                .customize(netty -> netty.runOn(loops, false))
                 .pipeline(pipeline -> pipeline.addFirst(new ChannelOutboundHandlerAdapter() {
                     @Override
                     public void write(ChannelHandlerContext ctx, Object message, ChannelPromise promise) throws Exception {
@@ -225,7 +219,7 @@ class XtreamTransportLifecycleTest {
         try {
             server.start();
             try (var client = new Socket()) {
-                client.connect(address.get(), SOCKET_TIMEOUT_MILLIS);
+                client.connect(boundAddress(server), SOCKET_TIMEOUT_MILLIS);
                 client.setSoTimeout(SOCKET_TIMEOUT_MILLIS);
                 client.getOutputStream().write(1);
                 assertEquals(11, client.getInputStream().read());
@@ -262,7 +256,6 @@ class XtreamTransportLifecycleTest {
     @Test
     void tcpFlushesFirstGroupBeforeLaterGroupCompletesAndReleasesOnDisconnect() throws Exception {
         final var loops = LoopResources.create("tcp-grouped-flush-test", 1, true);
-        final var address = new AtomicReference<@Nullable InetSocketAddress>();
         final var written = Unpooled.directBuffer(1).writeByte(21).retain();
         final var pending = Unpooled.directBuffer(1).writeByte(22).retain();
         final Sinks.One<Void> firstGroupReceived = Sinks.one();
@@ -274,13 +267,13 @@ class XtreamTransportLifecycleTest {
             return exchange.response().writeAndFlushWith(Flux.just(Mono.just(written), secondGroup)).doFinally(terminated::complete);
         };
         final var server = XtreamServers.tcp().bind("127.0.0.1", 0)
-                .customize(netty -> netty.runOn(loops, false).doOnBound(bound -> address.set((InetSocketAddress) bound.address())))
+                .customize(netty -> netty.runOn(loops, false))
                 .dispatch(builder -> builder.addHandlerMapping(exchange -> Mono.just(handler)).enableBuiltinHandlers(EntityCodec.DEFAULT))
                 .build();
         try {
             server.start();
             try (var client = new Socket()) {
-                client.connect(address.get(), SOCKET_TIMEOUT_MILLIS);
+                client.connect(boundAddress(server), SOCKET_TIMEOUT_MILLIS);
                 client.setSoTimeout(SOCKET_TIMEOUT_MILLIS);
                 client.getOutputStream().write(1);
                 assertEquals(21, client.getInputStream().read());
@@ -313,7 +306,6 @@ class XtreamTransportLifecycleTest {
     @Test
     void sendsCommandOnExistingTcpSessionAfterRequestCompletion() throws Exception {
         final var loops = LoopResources.create("tcp-command-test", 1, true);
-        final var address = new AtomicReference<@Nullable InetSocketAddress>();
         final String sessionId = "terminal-1";
         final var sessions = new DefaultXtreamSessionManager(false, null, channel -> sessionId);
         final var sender = new DefaultXtreamCommandSender(ByteBufAllocator.DEFAULT, sessions, EntityCodec.DEFAULT);
@@ -321,14 +313,14 @@ class XtreamTransportLifecycleTest {
         final SimpleXtreamRequestHandler handler = exchange -> Mono.<Void>empty()
                 .doAfterTerminate(() -> completedRequest.complete(exchange.request()));
         final var server = XtreamServers.tcp().bind("127.0.0.1", 0)
-                .customize(netty -> netty.runOn(loops, false).doOnBound(bound -> address.set((InetSocketAddress) bound.address())))
+                .customize(netty -> netty.runOn(loops, false))
                 .dispatch(builder -> builder.sessionManager(sessions).addHandlerMapping(exchange -> Mono.just(handler))
                         .enableBuiltinHandlers(EntityCodec.DEFAULT))
                 .build();
         try {
             server.start();
             try (var client = new Socket()) {
-                client.connect(address.get(), SOCKET_TIMEOUT_MILLIS);
+                client.connect(boundAddress(server), SOCKET_TIMEOUT_MILLIS);
                 client.setSoTimeout(SOCKET_TIMEOUT_MILLIS);
                 client.getOutputStream().write(1);
                 final var request = completedRequest.get(2, TimeUnit.SECONDS);
@@ -356,7 +348,6 @@ class XtreamTransportLifecycleTest {
     @Test
     void stoppingTcpClosesActiveConnectionsAndReleasesPendingRequestsBeforeRestart() throws Exception {
         final var loops = LoopResources.create("tcp-stop-test", 1, true);
-        final var address = new AtomicReference<@Nullable InetSocketAddress>();
         final var sessions = new DefaultXtreamSessionManager(false, null, new XtreamSessionIdGenerator.DefalutXtreamSessionIdGenerator());
         final var closed = new CompletableFuture<XtreamSession>();
         sessions.addListener(new XtreamSessionEventListener<>() {
@@ -376,7 +367,7 @@ class XtreamTransportLifecycleTest {
             return exchange.response().writeWith(Mono.fromSupplier(() -> exchange.bufferFactory().buffer(1).writeByte(value)));
         };
         final var server = XtreamServers.tcp().bind("127.0.0.1", 0)
-                .customize(netty -> netty.runOn(loops, false).doOnBound(bound -> address.set((InetSocketAddress) bound.address())))
+                .customize(netty -> netty.runOn(loops, false))
                 .pipeline(pipeline -> pipeline.addFirst(new FixedLengthFrameDecoder(1)))
                 .dispatch(builder -> builder.sessionManager(sessions).addHandlerMapping(exchange -> Mono.just(handler))
                         .enableBuiltinHandlers(EntityCodec.DEFAULT))
@@ -384,7 +375,7 @@ class XtreamTransportLifecycleTest {
         try {
             server.start();
             try (var client = new Socket()) {
-                final var firstAddress = address.get();
+                final var firstAddress = boundAddress(server);
                 client.connect(firstAddress, SOCKET_TIMEOUT_MILLIS);
                 client.setSoTimeout(SOCKET_TIMEOUT_MILLIS);
                 client.getOutputStream().write(1);
@@ -406,7 +397,7 @@ class XtreamTransportLifecycleTest {
 
                 server.start();
                 try (var restarted = new Socket()) {
-                    restarted.connect(address.get(), SOCKET_TIMEOUT_MILLIS);
+                    restarted.connect(boundAddress(server), SOCKET_TIMEOUT_MILLIS);
                     restarted.setSoTimeout(SOCKET_TIMEOUT_MILLIS);
                     restarted.getOutputStream().write(42);
                     assertEquals(42, restarted.getInputStream().read());
@@ -421,7 +412,6 @@ class XtreamTransportLifecycleTest {
     @Test
     void stoppingUdpCancelsAllInFlightRequestsAndAllowsRestart() throws Exception {
         final var loops = LoopResources.create("udp-stop-test", 1, true);
-        final var bound = new AtomicReference<@Nullable Connection>();
         final var started = List.of(new CompletableFuture<XtreamRequest>(), new CompletableFuture<XtreamRequest>());
         final var terminated = List.of(new CompletableFuture<SignalType>(), new CompletableFuture<SignalType>());
         final Sinks.One<Void> release = Sinks.one();
@@ -437,12 +427,12 @@ class XtreamTransportLifecycleTest {
                     .writeByte(value).writeByte(1)));
         };
         final var server = XtreamServers.udp().bind("127.0.0.1", 0)
-                .customize(netty -> netty.runOn(loops, false).doOnBound(bound::set))
+                .customize(netty -> netty.runOn(loops, false))
                 .dispatch(builder -> builder.addHandlerMapping(exchange -> Mono.just(handler)).enableBuiltinHandlers(EntityCodec.DEFAULT))
                 .build();
         try (var first = udpClient(); var second = udpClient()) {
             server.start();
-            final var target = (InetSocketAddress) bound.get().channel().localAddress();
+            final var target = boundAddress(server);
             send(first, target, 1);
             send(second, target, 2);
             final var firstRequest = started.getFirst().get(2, TimeUnit.SECONDS);
@@ -452,14 +442,14 @@ class XtreamTransportLifecycleTest {
             assertTrue(firstRequest.payload().refCnt() > 0);
             assertTrue(secondRequest.payload().refCnt() > 0);
 
-            stopUdpAndAwaitCleanup(server, bound.get());
+            stopUdpAndAwaitCleanup(server);
             assertEquals(SignalType.CANCEL, terminated.getFirst().get(2, TimeUnit.SECONDS));
             assertEquals(SignalType.CANCEL, terminated.getLast().get(2, TimeUnit.SECONDS));
             assertEquals(0, firstRequest.payload().refCnt());
             assertEquals(0, secondRequest.payload().refCnt());
 
             server.start();
-            final var restarted = (InetSocketAddress) bound.get().channel().localAddress();
+            final var restarted = boundAddress(server);
             send(first, restarted, 3);
             send(second, restarted, 4);
             assertReply(first, restarted, 3, 1);
@@ -473,7 +463,6 @@ class XtreamTransportLifecycleTest {
     @Test
     void routesUdpRepliesToEachSenderAndRecreatesOnlyTheExpiredSession() throws Exception {
         final var loops = LoopResources.create("udp-session-test", 1, true);
-        final var address = new AtomicReference<@Nullable InetSocketAddress>();
         final var ids = new XtreamSessionIdGenerator.DefalutXtreamSessionIdGenerator();
         final var props = new UdpSessionIdleStateCheckerProps().setMaxIdleTime(Duration.ofMinutes(1))
                 .setCheckInterval(Duration.ofMillis(20)).setCheckBackoffTime(Duration.ofSeconds(1));
@@ -503,14 +492,14 @@ class XtreamTransportLifecycleTest {
                     .writeByte(request).writeByte(count)));
         });
         final var server = XtreamServers.udp().bind("127.0.0.1", 0)
-                .customize(netty -> netty.runOn(loops, false).doOnBound(bound -> address.set((InetSocketAddress) bound.address())))
+                .customize(netty -> netty.runOn(loops, false))
                 .dispatch(builder -> builder.sessionManager(sessions).addHandlerMapping(exchange -> Mono.just(handler))
                         .enableBuiltinHandlers(EntityCodec.DEFAULT))
                 .build();
         try {
             server.start();
             try (var first = udpClient(); var second = udpClient()) {
-                final var target = address.get();
+                final var target = boundAddress(server);
                 send(first, target, 11);
                 send(second, target, 21);
                 assertReply(first, target, 11, 1);
@@ -589,8 +578,12 @@ class XtreamTransportLifecycleTest {
         }
     }
 
-    private static void stopUdpAndAwaitCleanup(XtreamServer server, Connection bound) throws Exception {
-        final var eventLoop = bound.channel().eventLoop();
+    private static InetSocketAddress boundAddress(AbstractXtreamServer<?, ?, ?> server) {
+        return (InetSocketAddress) requireNonNull(server.disposableServer).channel().localAddress();
+    }
+
+    private static void stopUdpAndAwaitCleanup(AbstractXtreamServer<?, ?, ?> server) throws Exception {
+        final var eventLoop = requireNonNull(server.disposableServer).channel().eventLoop();
         server.stop();
         eventLoop.submit(() -> {}).get(2, TimeUnit.SECONDS);
     }
