@@ -55,6 +55,8 @@ class LoadtestDiagnosticTest {
             } finally {
                 server.stop();
             }
+        } finally {
+            LoadtestTestLogging.stopFileAppender();
         }
         final String log = Files.readString(logs.resolve("server.log"));
         assertTrue(log.contains("===> Receive"));

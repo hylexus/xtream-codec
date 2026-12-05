@@ -68,9 +68,12 @@ class LoadtestServerIntegrationTest {
 
     @AfterAll
     static void stop() {
-        if (context != null) {
-            context.getBeansOfType(XtreamServer.class).values().forEach(XtreamServer::stop);
-            context.close();
+        try (final var application = context) {
+            if (application != null) {
+                application.getBeansOfType(XtreamServer.class).values().forEach(XtreamServer::stop);
+            }
+        } finally {
+            LoadtestTestLogging.stopFileAppender();
         }
     }
 
