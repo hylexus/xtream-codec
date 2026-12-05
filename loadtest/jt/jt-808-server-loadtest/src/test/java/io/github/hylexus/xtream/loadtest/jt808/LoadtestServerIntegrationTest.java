@@ -190,12 +190,13 @@ class LoadtestServerIntegrationTest {
             terminal.sendRaw(terminal.frame(0x0002, 2, new byte[0], true));
             terminal.send(0x0002, 3, new byte[0]);
             terminal.receive().assertCommon(0x0002, 3, 0);
-            assertEquals(before.invalidChecksums() + 1, metrics.snapshot().invalidChecksums());
+            // UDP 请求并发处理，后续应答可能先于坏包指标更新。
+            await(() -> metrics.snapshot().invalidChecksums() == before.invalidChecksums() + 1);
             terminal.sendRaw(new byte[]{0x7e, 1, 0x7e});
             terminal.send(0x0200, 4, new byte[]{0});
             terminal.send(0x0002, 5, new byte[0]);
             terminal.receive().assertCommon(0x0002, 5, 0);
-            assertEquals(before.processingErrors() + 1, metrics.snapshot().processingErrors());
+            await(() -> metrics.snapshot().processingErrors() == before.processingErrors() + 1);
             if (udp) {
                 final var combined = new java.io.ByteArrayOutputStream();
                 combined.write(new byte[]{0x7e, 1, 0x7e});
