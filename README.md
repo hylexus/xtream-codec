@@ -84,7 +84,7 @@ xtream-codec 是一套面向二进制协议的编解码与网络通信工具。
 docker run -it --rm -p 8888:8888 registry.cn-hangzhou.aliyuncs.com/xtream-codec/jt-808-server-quick-start-with-dashboard:latest
 ```
 
-启动后打开 [Dashboard](http://localhost:8888/dashboard-ui/)。
+启动后打开 [http://localhost:8888/dashboard-ui/](http://localhost:8888/dashboard-ui/)。
 
 | Dashboard 首页                                                                                | JT/T 808 编解码调试                                                                          |
 |-----------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------|
