@@ -31,7 +31,7 @@ jobs:
       - name: Verify material failure cases
         run: |
           python3 -B build-script/license/test_check_materials.py
-      - name: Build and verify all eight frontends and docs fonts
+      - name: Build and verify all frontends and docs fonts
         run: python3 -B build-script/license/check-materials.py
       - name: Build representative archives
         run: |

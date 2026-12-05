@@ -155,7 +155,6 @@ object XtreamConfig {
         // frontend
         val buildCodecStudioUi: Boolean get() = getOrLoadConfigAsBoolean("xtream.frontend.build.xtream-codec-studio-ui.enabled")
         val buildJt808DashboardUi: Boolean get() = getOrLoadConfigAsBoolean("xtream.frontend.build.jt-808-server-dashboard-ui.enabled")
-        val buildJt808DebugUi: Boolean get() = getOrLoadConfigAsBoolean("xtream.frontend.build.jt-808-server-spring-boot-starter-debug-ui.enabled")
         val buildJt808QuickstartUi: Boolean get() = getOrLoadConfigAsBoolean("xtream.frontend.build.jt-808-server-quick-start-with-storage-ui.enabled")
         val buildJt1078QuickstartUi: Boolean get() = getOrLoadConfigAsBoolean("xtream.frontend.build.jt-1078-server-quick-start-ui.enabled")
 

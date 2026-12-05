@@ -1,10 +1,8 @@
 import io.github.hylexus.xtream.codec.gradle.plugins.XtreamCodecFastModePlugin
-import io.github.hylexus.xtream.codec.gradle.utils.XtreamConfig.xtreamConfig
 
 plugins {
     id("org.springframework.boot")
     application
-    id("xtream-codec-frontend-build-plugin")
 }
 
 application {
@@ -28,13 +26,4 @@ dependencies {
     // jt808-server.event-publisher.publisher-type = disruptor
     api("com.lmax:disruptor")
 
-}
-
-// ./gradlew clean build -P xtream.frontend.build.jt-808-server-spring-boot-starter-debug-ui.enabled=true
-xtreamCodecFrontendBuild {
-    enabled.set(xtreamConfig.buildJt808DebugUi)
-    group.set("jt808-debug-ui")
-    description.set("jt808-debug-ui")
-    frontendProjectDir.set(layout.projectDirectory.dir("../jt-808-server-spring-boot-starter-debug-ui"))
-    backendStaticDir.set(layout.projectDirectory.dir("src/main/resources/static"))
 }

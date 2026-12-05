@@ -70,7 +70,6 @@ const svgTargets = [
   'ext/jt/jt-1078-server-dashboard-ui/public/logo.svg',
   'quick-start/jt/jt-808-server-quick-start-with-storage-ui/public/logo.svg',
   'quick-start/jt/jt-1078-server-quick-start-ui/public/logo.svg',
-  'debug/jt/jt-808-server-spring-boot-starter-debug-ui/public/logo.svg',
   'debug/jt/jt-1078-server-spring-boot-starter-debug-ui/public/logo.svg',
 ];
 for (const path of svgTargets) await output(path, mark);

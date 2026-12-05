@@ -12,7 +12,7 @@ Ordinary third-party JARs are maintained using upstream POMs, official licenses,
 | 普通、源码和 Javadoc JAR | 项目 LICENSE、NOTICE、源码归属声明及 `licenses/source/open_source_licenses.txt`；不复制独立依赖的许可清单或完整源码 |
 | Boot/Shadow 应用 | Boot 保留原始嵌套 JAR，Shadow 保留、合并上游许可与声明；必要补充集中于 `licenses/jvm/open_source_licenses.txt`，各节仅适用于实际包含的组件，打包追加实际 EPL 版本的完整源码下载地址 |
 | ADPCM 与 jump3r | ADPCM 随模块携带 MPL-2.0 和实际 Java 源码。捆绑 jump3r 的 Boot 和 Shadow 应用携带匹配源码、LGPL、上游声明和重建工具。该工具也支持替换符合条件的 Spring Boot JAR 内的嵌套库 |
-| 八个前端 | `frontend-notices.mjs` 按实际输出模块及加载样式自动生成许可全文；少量缺失正文在 `licenses/frontend/open_source_licenses.txt` 按包名和 MIT 声明补充，不绑定精确版本，未知缺失许可仍使构建失败 |
+| 前端 | `frontend-notices.mjs` 按实际输出模块及加载样式自动生成许可全文；少量缺失正文在 `licenses/frontend/open_source_licenses.txt` 按包名和 MIT 声明补充，不绑定精确版本，未知缺失许可仍使构建失败 |
 | 手工分发资源 | Dashboard 保留 Next UI 模板 MIT，docs 字体保留官方 Font Awesome 原始许可及双语来源。图片的来源和预览方法见[静态资源记录](../../assets/STATIC-ASSETS.md) |
 
 应用材料的集中组织参考 Spring Boot CLI 的 [open_source_licenses.txt](https://github.com/spring-projects/spring-boot/blob/9e8d20d7417af0220bd2780a4bcb51ce9e84722f/cli/spring-boot-cli/src/main/content/legal/open_source_licenses.txt)。升级依据上游许可和发行材料更新适用段落，不维护逐版本放行表或普通依赖的逐文件哈希；具体许可矛盾、修改、重定位或重新打包另行核对。
@@ -27,13 +27,13 @@ Application materials follow Spring Boot CLI's consolidated organization. Update
 统一入口为 `check-materials.py`，使用 Python 3.9+ 标准库。完整前端流程还需 Node.js 22 和 pnpm 10；脚本根据自身位置定位仓库，不依赖调用目录。环境配置好后可省略 `mise exec --`。
 
 ```sh
-# 默认：收集器测试、按锁文件安装、重建并核对全部八个前端
+# 默认流程运行收集器测试，按锁文件安装、重建并核对全部前端
 mise exec -- python3 -B build-script/license/check-materials.py
 
-# 复用已安装依赖，仍重建全部八个前端
+# 复用已安装依赖，仍重建全部前端
 mise exec -- python3 -B build-script/license/check-materials.py --skip-install
 
-# 仅核对八前端现有产物，不证明产物已包含最新源码
+# 核对各前端现有产物
 python3 -B build-script/license/check-materials.py --check-only
 
 # 仅核对已构建的文档站点目录
@@ -87,7 +87,7 @@ mise exec -- node --test build-script/license/frontend-notices.test.mjs
 
 CI 显式指定该 Python 测试文件，不自动发现同目录的 `test_*.py`。测试覆盖原有材料缺失、损坏、分发边界、版本变化、字体与模板，以及统一入口的模式选择和错误退出。
 
-`.github/workflows/license-materials.yml` 的 `materials` 任务运行测试、八前端完整流程及代表性 Java 归档核对，并尝试上传 `frontend-license-check-logs`。`dependency-policy` 仅在手动触发时运行全模块元数据政策并上传报告；日常 PR/push 不运行这个重复政策门禁。验证结果及日志仅对应当次源码、依赖和产物，不消除下文的来源待办。
+`.github/workflows/license-materials.yml` 的 `materials` 任务运行测试、完整前端流程及代表性 Java 归档核对，并尝试上传 `frontend-license-check-logs`。`dependency-policy` 仅在手动触发时运行全模块元数据政策并上传报告；日常 PR/push 不运行这个重复政策门禁。验证结果及日志仅对应当次源码、依赖和产物，不消除下文的来源待办。
 
 ## 依赖政策检查
 
@@ -201,7 +201,7 @@ The links below identify fixed commits or tags; file locations are relative to e
 
 `BitStreamReader` 等文件保留网页、视频和标准的技术参考链接。技术事实与具体代码或文字分别核对；未建立源码对应关系的链接仅记录为技术参考。
 
-字体来源见上文。标志、首页背景、拖拽图标、截图及流程图的来源见 [`assets/STATIC-ASSETS.md`](../../assets/STATIC-ASSETS.md) 和[标志维护说明](../../assets/branding/README.md)。当前分发的 PNG 清单可按需生成。
+字体来源见上文。标志、首页背景、截图及流程图的来源见 [`assets/STATIC-ASSETS.md`](../../assets/STATIC-ASSETS.md) 和[标志维护说明](../../assets/branding/README.md)。当前分发的 PNG 清单可按需生成。
 
 ## 音频来源记录
 

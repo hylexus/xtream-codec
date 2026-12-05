@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Copyright 2026 the xtream-codec authors. SPDX-License-Identifier: Apache-2.0
-"""核对许可分发材料，默认重建八个前端，也可核对指定产物或生成图片预览。"""
+"""核对许可分发材料，默认重建全部前端，也可核对指定产物或生成图片预览。"""
 
 import argparse
 import base64
@@ -176,7 +176,6 @@ FRONTENDS = (
     "ext/jt/jt-1078-server-dashboard-ui",
     "quick-start/jt/jt-808-server-quick-start-with-storage-ui",
     "quick-start/jt/jt-1078-server-quick-start-ui",
-    "debug/jt/jt-808-server-spring-boot-starter-debug-ui",
     "debug/jt/jt-1078-server-spring-boot-starter-debug-ui",
     "docs",
 )
@@ -351,16 +350,16 @@ def main():
     parser.add_argument("--docs-dist", type=Path, help="核对指定文档站点目录的许可汇总、字体和发布内容")
     parser.add_argument("--jar-frontend", action="append", nargs=3, default=[], metavar=("JAR", "ENTRY", "DIST_NOTICE"),
                         help="逐字节比对 JAR 内的前端许可汇总和对应 dist 文件，可重复指定")
-    parser.add_argument("--skip-install", action="store_true", help="复用已安装依赖，仍重建八个前端")
-    parser.add_argument("--check-only", action="store_true", help="仅核对八前端现有产物，不安装或重建，不能证明产物是最新的")
+    parser.add_argument("--skip-install", action="store_true", help="复用已安装依赖，仍重建全部前端")
+    parser.add_argument("--check-only", action="store_true", help="仅核对各前端现有产物，不安装或重建，不能证明产物是最新的")
     parser.add_argument("--preview-assets", action="store_true", help="仅生成图片来源核对预览，不构建前端或修改原图")
     args = parser.parse_args()
     specified = args.jar or args.frontend or args.jar_frontend or args.docs_dist
     if specified and (args.skip_install or args.check_only):
-        parser.error("指定产物时不能与八前端选项 --skip-install/--check-only 混用")
+        parser.error("指定产物时不能与 --skip-install 或 --check-only 混用")
     if args.preview_assets and (specified or args.skip_install or args.check_only):
         parser.error("--preview-assets 不能与归档或前端选项混用")
-    current = "图片预览" if args.preview_assets else "八前端"
+    current = "图片预览" if args.preview_assets else "前端许可核对"
     try:
         if args.preview_assets:
             preview_assets()

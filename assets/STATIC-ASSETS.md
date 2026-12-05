@@ -6,14 +6,12 @@
 | --- | --- | --- |
 | `assets/branding/` 及其导出副本 | 由 Codex（AI）绘制，主 SVG 由 Python 生成。来源与导出方式见[项目标志说明](branding/README.md) | 项目根 Apache-2.0 |
 | `docs/src/.vuepress/public/codec-background.svg` | 直接编写的渐变、网格和曲线路径，用作文档首页背景；未引用外部图片、字体或路径 | 项目根 Apache-2.0 |
-| `debug/jt/jt-808-server-spring-boot-starter-debug-ui/src/assets/icons/svg/drag.svg` | 以直线坐标绘制的四向箭头，用作拖拽提示；未沿用旧 SVG 路径 | 项目根 Apache-2.0 |
 | [`xtream-codec.drawio`](xtream-codec.drawio) 及[六张导出 PNG](#六张请求处理流程图) | hylexus 自行绘制的请求处理流程图 | 项目根 Apache-2.0 |
 | `docs/src/.vuepress/public/img/ext/jt/jt808/extension/su-biao-attachment-flow.svg` | Codex（AI）根据项目的消息定义及附件服务示例编写，由 Mermaid CLI 11.12.0 导出。可编辑源码见[苏标文档](../docs/src/ext/jt/jt808/extension/jiangsu.md) | 项目根 Apache-2.0 |
 | [十一张开发截图](#intellij-idea-开发截图) | hylexus 在 IntelliJ IDEA 中截取本项目示例 | 项目内容及画面中的第三方界面、标志各按适用许可和权利条款处理 |
 | [Dashboard 与 Studio 网页截图](#dashboard-与-studio-网页截图) | hylexus 截取本项目运行中的界面 | 项目内容按项目许可提供，第三方素材保留各自适用的权利 |
 | [工具截图和打赏码](#工具截图和打赏码) | NetworkCat 运行界面和项目打赏图片 | 见各自的来源记录 |
 
-新背景和拖拽图标直接保存为可编辑 SVG，无需渲染脚本或额外字体。
 原 `th1.jpg` 已停止随 docs 分发；历史版本仍可从 Git 取得，不对其历史授权作新声明。
 原苏标附件流程图 `subiao.png` 带有 `CSDN @WXL2010` 水印，原作者、原文链接和转载许可均未确认。该图已从文档资源移除，由上表中的苏标附件上传时序图替代。
 原 Reactor Netty 文档截图 `reactor-netty-consuming-data.png` 已从站点资源移除。[适配器文档](../docs/src/guide/server/core-component/netty-handler-adapter.md)现用项目说明介绍 TCP 集成，并保留上游文档链接。

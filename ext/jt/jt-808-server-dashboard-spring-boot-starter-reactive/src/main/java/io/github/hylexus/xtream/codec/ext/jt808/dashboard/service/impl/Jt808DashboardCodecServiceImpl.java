@@ -26,7 +26,6 @@ import io.github.hylexus.xtream.codec.common.utils.XtreamBytes;
 import io.github.hylexus.xtream.codec.common.utils.XtreamClassScanner;
 import io.github.hylexus.xtream.codec.core.EntityCodec;
 import io.github.hylexus.xtream.codec.core.tracker.CodecTracker;
-import io.github.hylexus.xtream.codec.core.type.simple.DataFields;
 import io.github.hylexus.xtream.codec.ext.jt808.codec.Jt808BytesProcessor;
 import io.github.hylexus.xtream.codec.ext.jt808.codec.Jt808RequestDecoder;
 import io.github.hylexus.xtream.codec.ext.jt808.codec.Jt808ResponseEncoder;
@@ -75,7 +74,7 @@ public class Jt808DashboardCodecServiceImpl implements Jt808DashboardCodecServic
 
     @Override
     public List<Jt808MessageDescriber.Tracker> encodeWithTracker(EncodeMessageDto dto) {
-        final Object body = parseMessageBody(dto);
+        final Object body = this.parseMessageBody(dto);
         final Jt808MessageDescriber describer = new Jt808MessageDescriber(dto.getMessageId(), dto.getVersion(), dto.getTerminalId())
                 .enableTracker()
                 .maxPackageSize(dto.getMaxPackageSize())
@@ -91,10 +90,6 @@ public class Jt808DashboardCodecServiceImpl implements Jt808DashboardCodecServic
     }
 
     private Object parseMessageBody(EncodeMessageDto dto) {
-        if (dto.getBodyClass().equalsIgnoreCase(EncodeMessageDto.DATA_FIELD_BODY_CLASS_NAME)) {
-            return DataFields.parseSimpleFieldsFromObject(dto.getBodyData());
-        }
-
         final SimpleTypes.Jt808EntityClassMetadata classMetadata = this.entityClassMapping.get(dto.getBodyClass());
         if (classMetadata == null) {
             throw new XtreamBadRequestException("未知实体类: " + dto.getBodyClass());

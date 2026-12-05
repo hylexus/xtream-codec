@@ -35,7 +35,7 @@
 - 项目标志已独立重绘，SVG、PNG、站点图标及生成方式见
   [`assets/branding/README.md`](assets/branding/README.md)，按项目根许可提供。
   此记录不覆盖未替换的旧截图、背景或其他第三方图形。
-- 文档首页背景和 debug 拖拽图标也已直接重绘，来源见
+- 文档首页背景已直接重绘，来源见
   [`assets/STATIC-ASSETS.md`](assets/STATIC-ASSETS.md)。hylexus 自行绘制的 draw.io 源图及对应六张
   PNG 按项目根许可提供。开发和项目网页截图的来源及待核对图片的查看方式见[静态资源记录](assets/STATIC-ASSETS.md)。
 - [`jvm/open_source_licenses.txt`](licenses/jvm/open_source_licenses.txt)：Boot/Shadow 应用共用的补充许可与归属原文，
@@ -63,5 +63,5 @@
 
 实际归档和前端材料的核对命令见
 [`build-script/license/README.md`](build-script/license/README.md#本地与-ci-核对)。
-八个前端及 docs 字体的本地/CI 共用入口为
+前端许可及 docs 字体的本地/CI 共用入口为
 `python3 -B build-script/license/check-materials.py`；默认按锁文件安装并重建后核对。

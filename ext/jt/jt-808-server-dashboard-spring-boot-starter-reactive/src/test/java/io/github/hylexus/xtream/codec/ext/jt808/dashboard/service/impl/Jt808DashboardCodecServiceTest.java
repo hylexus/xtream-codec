@@ -26,6 +26,7 @@ import io.github.hylexus.xtream.codec.ext.jt808.codec.impl.DefaultJt808BytesProc
 import io.github.hylexus.xtream.codec.ext.jt808.codec.impl.DefaultJt808RequestDecoder;
 import io.github.hylexus.xtream.codec.ext.jt808.dashboard.boot.properties.XtreamJt808ServerDashboardProperties;
 import io.github.hylexus.xtream.codec.ext.jt808.dashboard.domain.dto.DecodeMessageDto;
+import io.github.hylexus.xtream.codec.ext.jt808.dashboard.domain.dto.EncodeMessageDto;
 import io.github.hylexus.xtream.codec.ext.jt808.dashboard.domain.vo.DecodedMessageVo.SubPackageMetadata;
 import io.github.hylexus.xtream.codec.ext.jt808.spec.Jt808MessageEncryptionHandler;
 import io.netty.buffer.ByteBufAllocator;
@@ -50,6 +51,19 @@ class Jt808DashboardCodecServiceTest {
             new DefaultJt808RequestDecoder(bytesProcessor, new Jt808MessageEncryptionHandler.NoOps(), mock(Jt808RequestCombiner.class)),
             mock(Jt808ResponseEncoder.class), bytesProcessor
     );
+
+    @Test
+    void rejectsLegacyDynamicFieldEncoding() {
+        final var request = new EncodeMessageDto()
+                .setMessageId(0x0200)
+                .setBodyClass("dataField")
+                .setBodyData(List.of());
+
+        final var failure = assertThrows(XtreamBadRequestException.class, () -> this.service.encodeWithTracker(request));
+
+        assertEquals(400, failure.getStatus());
+        assertEquals("未知实体类: dataField", failure.getDetail());
+    }
 
     @Test
     void decodesCompleteSubPackagesInSequenceOrder() {

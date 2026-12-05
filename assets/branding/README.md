@@ -29,6 +29,6 @@ mise exec -- npm install --prefix "$branding_tools" --no-audit --no-fund @resvg/
 mise exec -- node build-script/branding/export.mjs "$branding_tools/node_modules/@resvg/resvg-js"
 ```
 
-修改图形时编辑 `generate.py`，然后运行 `export.mjs`。导出脚本先调用 Python 生成 `mark.svg`，再同步单色版、字标图形、两个 Dashboard 的内联 SVG，以及文档、Studio、两个 Dashboard、四个 quick-start/debug UI 和 IDE 的 SVG 副本，并生成 PNG、站点图标、maskable 图标及多尺寸 ICO。
+修改图形时编辑 `generate.py`，然后运行 `export.mjs`。导出脚本先调用 Python 生成 `mark.svg`，再同步单色版、字标图形、两个 Dashboard 的内联 SVG，以及文档、Studio、两个 Dashboard、示例前端、调试前端和 IDE 的 SVG 副本，并生成 PNG、站点图标、maskable 图标及多尺寸 ICO。
 文档的 `logo.png` 为 512×512；横向 PNG 为 1248×224；ICO 含 16/32/48/64/128/256 像素图像。
 两个 Dashboard 的 `LogoIcon` 保持现有组件参数，脚本只替换图形内容；无需另行手动复制路径。

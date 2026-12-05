@@ -16,15 +16,12 @@
 
 package io.github.hylexus.xtream.codec.ext.jt808.dashboard.domain.dto;
 
-import io.github.hylexus.xtream.codec.core.type.simple.DataField;
 import io.github.hylexus.xtream.codec.ext.jt808.spec.Jt808ProtocolVersion;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 
 public class EncodeMessageDto {
-    public static final String DATA_FIELD_BODY_CLASS_NAME = DataField.class.getSimpleName();
-
     @NotNull(message = "version is null")
     private Jt808ProtocolVersion version = Jt808ProtocolVersion.VERSION_2019;
 
