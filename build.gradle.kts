@@ -90,7 +90,7 @@ val sourceLicenseHeaders = mapOf(
 )
 fun licenseSections(path: String): Map<String, String> =
     Regex("""(?ms)^===== BEGIN (.+?) =====\n(.*?)^===== END \1 =====$""")
-        .findAll(file(path).readText())
+        .findAll(file(path).readText().replace("\r\n", "\n"))
         .associate { it.groupValues[1] to it.groupValues[2].trimEnd() }
 
 val sourceLicenseTexts = licenseSections("licenses/source/open_source_licenses.txt")
