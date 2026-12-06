@@ -348,3 +348,20 @@ JT/T 1078 starter 及共享模块测试的 Checkstyle、Error Prone 编译和许
 | JT/T 808 独立压测服务 | 22 | 0 / 0 / 0 |
 
 共享模块在 Gradle 9.9.3 和 JDK 21 下运行 `check` 和 `checkLicenses`，Checkstyle、Error Prone 编译和许可头检查通过。使用 JaCoCo 0.8.13 重跑模块测试，行覆盖率为 1,278 / 1,640（77.93%），分支覆盖率为 276 / 346（79.77%）。覆盖率 XML 位于模块的 `build/reports/jacoco/test/session-and-registry.xml`。OpenSpec 严格校验和 `git diff --check` 通过。
+
+## 多条出站、异步参数解析和调度器指标
+
+- 多条应答和主动下发均混合对象与原始 `ByteBuf`，分别在部分消息发送后触发出站失败和取消。用例核对原始异常与上游取消信号，并用独立保留的引用确认已发送和待发送的原始缓冲区都只释放一次。应答用模拟出站的丢弃回调清理出站队列，主动下发用尚未订阅的写入体检查发送方清理。
+- 自定义解析器的两个异步参数均已订阅后，再让其中一个报错或取消整个处理链。用例核对挂起的解析收到取消、原始异常向上传播，以及处理方法调用次数为零。
+- 通过注册后的调度器实际执行任务。指标开启时，自定义前缀下记录一次提交和一次完成。指标关闭时，任务正常执行且注册表为空。Reactor Micrometer 仅增加测试依赖。
+
+三个定向测试类共 44 个用例通过，其中 8 个为本轮新增用例。新增用例使用模拟出站、受控发布器和单线程调度器，无需绑定端口。以下回归包含模块已有的 TCP 和 UDP 生命周期用例。
+
+| 模块 | 通过用例 | 失败 / 错误 / 跳过 |
+| --- | ---: | ---: |
+| `xtream-codec-server-reactive` | 128 | 0 / 0 / 0 |
+| JT/T 808 reactive starter | 410 | 0 / 0 / 0 |
+| JT/T 1078 reactive starter | 19 | 0 / 0 / 0 |
+| JT/T 808 独立压测服务 | 22 | 0 / 0 / 0 |
+
+共享模块的 `check` 和 `checkLicenses` 通过，运行时开启 Checkstyle 和 Error Prone。JaCoCo 0.8.13 统计到 1,284 / 1,640 行（78.29%）和 278 / 346 个分支（80.35%）。覆盖率 XML 位于模块的 `build/reports/jacoco/test/mixed-outbound-async-arguments-scheduler-metrics.xml`。OpenSpec 严格校验和 `git diff --check` 通过。

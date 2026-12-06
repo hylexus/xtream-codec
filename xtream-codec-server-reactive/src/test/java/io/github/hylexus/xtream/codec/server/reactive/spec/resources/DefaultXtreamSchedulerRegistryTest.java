@@ -17,8 +17,12 @@
 package io.github.hylexus.xtream.codec.server.reactive.spec.resources;
 
 import io.github.hylexus.xtream.codec.server.reactive.spec.XtreamSchedulerRegistry.SchedulerConfig;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import reactor.core.scheduler.Scheduler;
 import reactor.core.scheduler.Schedulers;
 
@@ -26,6 +30,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static io.github.hylexus.xtream.codec.server.reactive.spec.XtreamSchedulerRegistry.SCHEDULER_NAME_BLOCKING;
@@ -112,6 +118,47 @@ class DefaultXtreamSchedulerRegistryTest {
         assertTrue(registry.removeScheduler(name));
         assertTrue(registry.getScheduler(name).isEmpty());
         assertTrue(registry.getSchedulerConfig(name).isEmpty());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void recordsTaskMetricsUnderTheConfiguredPrefixOnlyWhenEnabled(boolean metricsEnabled) throws InterruptedException {
+        final var scheduler = Schedulers.newSingle("scheduler-metrics-test");
+        final var meters = new SimpleMeterRegistry();
+        try {
+            final var registry = new DefaultXtreamSchedulerRegistryTraceable(List.of(defaults -> {
+                defaults.registerScheduler(SCHEDULER_NAME_BLOCKING, this.defaultBlockingScheduler);
+                defaults.registerScheduler(SCHEDULER_NAME_NON_BLOCKING, this.defaultNonBlockingScheduler);
+                defaults.registerScheduler(SCHEDULER_NAME_EVENT_PUBLISHER, this.eventPublisherScheduler);
+            }), meters);
+            final String name = "command";
+            final String prefix = "test.dispatcher.command";
+            final var config = SchedulerConfig.newBuilder().name(name).metricsEnabled(metricsEnabled).metricsPrefix(prefix).build();
+
+            assertTrue(registry.registerScheduler(config, scheduler));
+            final Scheduler registered = registry.getScheduler(name).orElseThrow();
+            final var executed = new AtomicBoolean();
+            final var metricsRecorded = new CountDownLatch(1);
+            registered.schedule(() -> executed.set(true));
+            // 同一工作线程完成上一个任务及其计时后，才会执行这个任务。
+            scheduler.schedule(metricsRecorded::countDown);
+            assertTrue(metricsRecorded.await(2, TimeUnit.SECONDS));
+            assertTrue(executed.get());
+
+            if (metricsEnabled) {
+                final double submitted = meters.find(prefix + ".scheduler.tasks.submitted").counters()
+                        .stream().mapToDouble(Counter::count).sum();
+                assertEquals(1.0, submitted);
+                assertEquals(1, meters.get(prefix + ".scheduler.tasks.completed").timer().count());
+                assertTrue(meters.getMeters().stream().allMatch(meter -> meter.getId().getName().startsWith(prefix + ".")));
+            } else {
+                assertSame(scheduler, registered);
+                assertTrue(meters.getMeters().isEmpty());
+            }
+        } finally {
+            scheduler.dispose();
+            meters.close();
+        }
     }
 
     @Test

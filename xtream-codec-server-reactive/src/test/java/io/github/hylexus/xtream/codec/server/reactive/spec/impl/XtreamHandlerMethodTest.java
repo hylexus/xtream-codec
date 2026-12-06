@@ -17,6 +17,7 @@
 
 package io.github.hylexus.xtream.codec.server.reactive.spec.impl;
 
+import io.github.hylexus.xtream.codec.common.bean.XtreamMethodParameter;
 import io.github.hylexus.xtream.codec.core.EntityCodec;
 import io.github.hylexus.xtream.codec.core.annotation.XtreamRequestBody;
 import io.github.hylexus.xtream.codec.core.type.Preset;
@@ -28,6 +29,7 @@ import io.github.hylexus.xtream.codec.server.reactive.spec.XtreamSchedulerRegist
 import io.github.hylexus.xtream.codec.server.reactive.spec.XtreamSession;
 import io.github.hylexus.xtream.codec.server.reactive.spec.common.ReactiveXtreamHandlerMethod;
 import io.github.hylexus.xtream.codec.server.reactive.spec.common.XtreamHandlerMethod;
+import io.github.hylexus.xtream.codec.server.reactive.spec.handler.XtreamHandlerMethodArgumentResolver;
 import io.github.hylexus.xtream.codec.server.reactive.spec.handler.XtreamHandlerMethodHandlerAdapter;
 import io.github.hylexus.xtream.codec.server.reactive.spec.handler.builtin.AbstractXtreamRequestMappingHandlerMapping;
 import io.github.hylexus.xtream.codec.server.reactive.spec.handler.builtin.DefaultXtreamBlockingHandlerMethodPredicate;
@@ -40,12 +42,17 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import reactor.core.publisher.Mono;
+import reactor.core.publisher.Sinks;
 import reactor.core.scheduler.Scheduler;
 import reactor.core.scheduler.Schedulers;
 
 import java.lang.reflect.Method;
 import java.net.InetSocketAddress;
 import java.time.Duration;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -125,6 +132,54 @@ class XtreamHandlerMethodTest {
         assertTrue(error.getMessage().contains("Cannot resolve argument"));
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void pendingArgumentsAreCancelledWhenResolutionFailsOrTheRequestIsCancelled(boolean failResolution) throws Exception {
+        final var otherArgument = Sinks.<Object>one();
+        final var subscriptions = new AtomicInteger();
+        final var pendingCancelled = new AtomicBoolean();
+        final var otherCancelled = new AtomicBoolean();
+        final var resolver = new XtreamHandlerMethodArgumentResolver() {
+            @Override
+            public boolean supportsParameter(XtreamMethodParameter parameter) {
+                return parameter.getParameterType() == String.class || parameter.getParameterType() == Integer.class;
+            }
+
+            @Override
+            public Mono<Object> resolveArgument(XtreamMethodParameter parameter, XtreamExchange exchange) {
+                final Mono<Object> argument = parameter.getParameterType() == String.class
+                        ? Mono.never().doOnCancel(() -> pendingCancelled.set(true))
+                        : otherArgument.asMono().doOnCancel(() -> otherCancelled.set(true));
+                return argument.doOnSubscribe(ignored -> subscriptions.incrementAndGet());
+            }
+        };
+        final var adapter = new XtreamHandlerMethodHandlerAdapter(resolver);
+        final var handlers = new Handlers();
+        final Method method = Handlers.class.getMethod("asyncArguments", String.class, Integer.class);
+        final var exchange = ReactiveTestFixtures.exchange();
+        final var result = adapter.handle(exchange, handler(handlers, method, Schedulers.immediate())).toFuture();
+        try {
+            assertEquals(2, subscriptions.get());
+            assertFalse(result.isDone());
+            assertFalse(pendingCancelled.get());
+            assertFalse(otherCancelled.get());
+            if (failResolution) {
+                final var failure = new IllegalStateException("第二个参数解析失败");
+                assertEquals(Sinks.EmitResult.OK, otherArgument.tryEmitError(failure));
+                final var error = assertThrows(ExecutionException.class, () -> result.get(TIMEOUT.toMillis(), TimeUnit.MILLISECONDS));
+                assertSame(failure, error.getCause());
+            } else {
+                assertTrue(result.cancel(false));
+                assertTrue(result.isCancelled());
+                assertTrue(otherCancelled.get());
+            }
+            assertTrue(pendingCancelled.get());
+            assertEquals(0, handlers.asyncInvocations.get());
+        } finally {
+            result.cancel(false);
+        }
+    }
+
     @Test
     void defaultAndExplicitHandlerSchedulersFollowReturnTypeAndMapping() throws Exception {
         final var immediate = Schedulers.immediate();
@@ -173,8 +228,12 @@ class XtreamHandlerMethodTest {
     }
 
     private static XtreamHandlerMethod handler(Method method, Scheduler scheduler) {
+        return handler(new Handlers(), method, scheduler);
+    }
+
+    private static XtreamHandlerMethod handler(Handlers handlers, Method method, Scheduler scheduler) {
         final var config = XtreamSchedulerRegistry.SchedulerConfig.ofDefault("test");
-        return new ReactiveXtreamHandlerMethod(Handlers.class, new Handlers(), method, method.getName(),
+        return new ReactiveXtreamHandlerMethod(Handlers.class, handlers, method, method.getName(),
                 ignored -> new XtreamHandlerMethod.HandlerMethodSchedulerInfo(true, scheduler, config));
     }
 
@@ -196,6 +255,8 @@ class XtreamHandlerMethodTest {
     }
 
     public static final class Handlers {
+        private final AtomicInteger asyncInvocations = new AtomicInteger();
+
         public Invocation decoded(XtreamExchange exchange, XtreamRequest request, XtreamResponse response,
                                   XtreamSession session, @XtreamRequestBody Body body) {
             return new Invocation(exchange, request, response, session, body, Thread.currentThread().getName());
@@ -219,6 +280,10 @@ class XtreamHandlerMethodTest {
 
         public void unsupported(InetSocketAddress address) {
             fail("参数无法解析时不应调用处理方法: " + address);
+        }
+
+        public void asyncArguments(String first, Integer second) {
+            this.asyncInvocations.incrementAndGet();
         }
     }
 

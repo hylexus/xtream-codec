@@ -37,11 +37,16 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.reactivestreams.Publisher;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+import reactor.core.publisher.Sinks;
 
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 
 import static io.github.hylexus.xtream.codec.server.reactive.spec.impl.ReactiveTestFixtures.ADDRESS;
@@ -96,6 +101,61 @@ class XtreamResponseAndCommandTest {
             handler.handleResult(exchange, result(Handler.class, "annotatedMethod", Flux.empty())).block(TIMEOUT);
             assertEquals(List.of(19, 20, 21), values);
             assertTrue(codec.buffers.stream().allMatch(buffer -> buffer.refCnt() == 0));
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void mixedResponseReleasesEachReferenceOnceWhenWriteFailsOrIsCancelled(boolean failWrite) throws Exception {
+        final ByteBuf sent = Unpooled.buffer(1).writeByte(19).retain();
+        final ByteBuf queued = Unpooled.buffer(1).writeByte(20).retain();
+        final var write = Sinks.<Void>empty();
+        final var cancelled = new AtomicBoolean();
+        final List<ByteBuf> accepted = new ArrayList<>();
+        try (final var codec = new RecordingCodec()) {
+            final var handler = new XtreamResponseBodyHandlerResultHandler(codec);
+            final var response = new Response(body -> Flux.from(body)
+                    .doOnNext(accepted::add)
+                    .concatMap(buffer -> {
+                        if (buffer.readableBytes() == 1) {
+                            assertSame(sent, buffer);
+                            assertEquals(19, buffer.getUnsignedByte(buffer.readerIndex()));
+                            assertFalse(buffer.release());
+                            return write.asMono();
+                        }
+                        verifyAndRelease(buffer, 7, 42);
+                        return Mono.empty();
+                    }, 3)
+                    // 模拟 Reactor Netty 出站释放未写入的缓冲区。
+                    .doOnDiscard(ByteBuf.class, ByteBuf::release)
+                    .then());
+            final Flux<Object> messages = Flux.<Object>just(42, sent, queued)
+                    .concatWith(Flux.never())
+                    .doOnCancel(() -> cancelled.set(true));
+            final var result = handler.handleResult(
+                    ReactiveTestFixtures.exchange(response), result(Handler.class, "annotatedMethod", messages)).toFuture();
+            try {
+                assertFalse(result.isDone());
+                assertEquals(1, codec.buffers.size());
+                assertEquals(3, accepted.size());
+                assertSame(codec.buffers.getFirst(), accepted.get(0));
+                assertSame(sent, accepted.get(1));
+                assertSame(queued, accepted.get(2));
+                assertEquals(0, codec.buffers.getFirst().refCnt());
+                assertEquals(1, sent.refCnt());
+                assertEquals(2, queued.refCnt());
+
+                terminateWrite(write, result, failWrite);
+
+                assertTrue(cancelled.get());
+                assertEquals(1, sent.refCnt());
+                assertEquals(1, queued.refCnt());
+            } finally {
+                result.cancel(false);
+            }
+        } finally {
+            releaseRemaining(sent);
+            releaseRemaining(queued);
         }
     }
 
@@ -176,6 +236,51 @@ class XtreamResponseAndCommandTest {
             if (raw.refCnt() > 0) {
                 raw.release();
             }
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void mixedCommandsReleaseEachReferenceOnceWhenWriteFailsOrIsCancelled(boolean failWrite) {
+        final ByteBuf sent = Unpooled.buffer(1).writeByte(19).retain();
+        final ByteBuf pending = Unpooled.buffer(1).writeByte(20).retain();
+        final var write = Sinks.<Void>empty();
+        final var cancelled = new AtomicBoolean();
+        final var writes = new AtomicInteger();
+        try (final var codec = new RecordingCodec()) {
+            final var sender = sender(codec, body -> switch (writes.getAndIncrement()) {
+                case 0 -> Mono.from(body).doOnNext(buffer -> verifyAndRelease(buffer, 7, 42)).then();
+                case 1 -> Mono.from(body).doOnNext(buffer -> {
+                    assertSame(sent, buffer);
+                    assertEquals(19, buffer.getUnsignedByte(buffer.readerIndex()));
+                    assertFalse(buffer.release());
+                }).then();
+                case 2 -> write.asMono();
+                default -> throw new AssertionError("收到额外的出站写入");
+            });
+            final Flux<Object> messages = Flux.<Object>just(42, sent, pending)
+                    .concatWith(Flux.never())
+                    .doOnCancel(() -> cancelled.set(true));
+            final var result = sender.sendObject(7, "session", messages).toFuture();
+            try {
+                assertFalse(result.isDone());
+                assertEquals(3, writes.get());
+                assertEquals(1, codec.buffers.size());
+                assertEquals(0, codec.buffers.getFirst().refCnt());
+                assertEquals(1, sent.refCnt());
+                assertEquals(2, pending.refCnt());
+
+                terminateWrite(write, result, failWrite);
+
+                assertTrue(cancelled.get());
+                assertEquals(1, sent.refCnt());
+                assertEquals(1, pending.refCnt());
+            } finally {
+                result.cancel(false);
+            }
+        } finally {
+            releaseRemaining(sent);
+            releaseRemaining(pending);
         }
     }
 
@@ -327,9 +432,22 @@ class XtreamResponseAndCommandTest {
         }
     }
 
+    private static void terminateWrite(Sinks.Empty<Void> write, CompletableFuture<Void> result, boolean failWrite) {
+        if (failWrite) {
+            final var failure = new IllegalStateException("中途写入失败");
+            assertEquals(Sinks.EmitResult.OK, write.tryEmitError(failure));
+            final var error = assertThrows(ExecutionException.class, () -> result.get(TIMEOUT.toMillis(), TimeUnit.MILLISECONDS));
+            assertSame(failure, error.getCause());
+        } else {
+            assertTrue(result.cancel(false));
+            assertTrue(result.isCancelled());
+        }
+    }
+
     private static void releaseRemaining(ByteBuf buffer) {
-        if (buffer.refCnt() > 0) {
-            buffer.release();
+        final int remaining = buffer.refCnt();
+        if (remaining > 0) {
+            buffer.release(remaining);
         }
     }
 
