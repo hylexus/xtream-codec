@@ -374,9 +374,9 @@ class XtreamTransportLifecycleTest {
                 .build();
         try {
             server.start();
+            final var listener = requireNonNull(server.disposableServer).channel();
             try (var client = new Socket()) {
-                final var firstAddress = boundAddress(server);
-                client.connect(firstAddress, SOCKET_TIMEOUT_MILLIS);
+                client.connect(listener.localAddress(), SOCKET_TIMEOUT_MILLIS);
                 client.setSoTimeout(SOCKET_TIMEOUT_MILLIS);
                 client.getOutputStream().write(1);
                 final var request = started.get(2, TimeUnit.SECONDS);
@@ -385,9 +385,7 @@ class XtreamTransportLifecycleTest {
                 assertEquals(1, sessions.countTcp());
 
                 server.stop();
-                try (var probe = new Socket()) {
-                    assertThrows(IOException.class, () -> probe.connect(firstAddress, SOCKET_TIMEOUT_MILLIS));
-                }
+                assertFalse(listener.isOpen(), "停服返回时监听通道应已关闭");
                 assertEquals(-1, client.getInputStream().read());
                 assertEquals(SignalType.CANCEL, terminated.get(2, TimeUnit.SECONDS));
                 assertNotNull(closed.get(2, TimeUnit.SECONDS));
