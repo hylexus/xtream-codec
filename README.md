@@ -2,13 +2,13 @@
 
 <p align="center">
     <a href="https://github.com/hylexus/xtream-codec">
-        <img alt="xtream-codec logo" src="assets/branding/wordmark.svg" width="60%" />
+        <img alt="xtream-codec logo" src="assets/branding/wordmark.png" width="60%" />
     </a>
 </p>
 
 <p align="center">
     <a href="https://deepwiki.com/hylexus/xtream-codec">
-        <img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki">
+        <img src="https://img.shields.io/badge/AI-Ask%20DeepWiki-blue" alt="Ask DeepWiki">
     </a>
     <br/>
     <a href="https://www.apache.org/licenses/LICENSE-2.0">
