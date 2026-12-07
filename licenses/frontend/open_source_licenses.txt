@@ -15,13 +15,14 @@ Original copyrights, licenses and disclaimers are retained. Authors and rights h
 
 ============================================================
 适用包 / Packages: @uiw/react-codemirror, @uiw/codemirror-extensions-basic-setup
-比较版本 / Comparison releases: 4.25.11, 4.25.12
+比较版本 / Comparison releases: 4.25.11, 4.25.12, 4.25.14
 上游来源 / Upstream sources:
 https://github.com/uiwjs/react-codemirror/blob/990500ad9ae72400272c873df3ae061860ff00c2/LICENSE
 https://github.com/uiwjs/react-codemirror/blob/1e2e11f865860c6bd5029d71a2a09bd894ed5bad/LICENSE
+https://github.com/uiwjs/react-codemirror/blob/v4.25.14/LICENSE
 
-两个比较版本的上游 LICENSE 正文相同，仅保留一份。
-The upstream LICENSE texts in the two comparison releases are identical and are retained once.
+上述版本的上游 LICENSE 正文相同，仅保留一份。
+The upstream LICENSE texts are identical across these releases and are retained once.
 
 上游原文 / Upstream text
 ------------------------------------------------------------
@@ -35,6 +36,41 @@ in the Software without restriction, including without limitation the rights
 to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
 copies of the Software, and to permit persons to whom the Software is
 furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+============================================================
+适用包 / Packages: is-mobile
+比较版本 / Comparison release: 5.0.0
+上游来源 / Upstream source:
+https://github.com/juliangruber/is-mobile/blob/v5.0.0/README.md
+
+保留 npm 发布包内 README 的许可原文和作者归属。
+The original license text and attribution in the README shipped with the npm package are retained.
+
+上游原文 / Upstream text
+------------------------------------------------------------
+## License
+
+(MIT)
+
+Copyright (c) 2013 Julian Gruber &lt;julian@juliangruber.com&gt;
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
+of the Software, and to permit persons to whom the Software is furnished to do
+so, subject to the following conditions:
 
 The above copyright notice and this permission notice shall be included in all
 copies or substantial portions of the Software.

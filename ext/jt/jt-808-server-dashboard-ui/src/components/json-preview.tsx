@@ -130,6 +130,12 @@ export const JsonPreview: FC<JSONPreviewProps> = ({ json, page }) => {
     <ConfigProvider
       renderEmpty={() => t("common.noData")}
       theme={{
+        components: {
+          Tree: {
+            // 新版 Tree 用禁用文字色渲染不可选节点，预览仍需保持正常对比度。
+            colorTextDisabled: "var(--foreground)",
+          },
+        },
         token: {
           fontSize: 14,
           colorBgContainer: "var(--background)",

@@ -110,6 +110,51 @@ async function waitForQuery(page, action, expected) {
   await Promise.all([response, action()]);
 }
 
+test("服务配置树的节点名称和图标在切换主题后使用当前前景色", async (t) => {
+  const { page } = await fixture(t);
+
+  await page.route("**/dashboard-api/jt808/server-info", (route) =>
+    route.fulfill({
+      json: {
+        dependencies: {},
+        java: {},
+        os: {},
+        jt808ServerConfig: {
+          enabled: true,
+          features: { requestLogger: { enabled: false } },
+        },
+      },
+    }),
+  );
+  await page.goto(new URL("configuration", base).href);
+
+  const tree = page.getByRole("tree", { name: "服务配置" });
+  const name = tree.getByText("features", { exact: true });
+  const icon = tree
+    .getByRole("treeitem")
+    .filter({ has: page.getByText("features", { exact: true }) })
+    .locator("svg.lucide-box");
+  const color = (locator) =>
+    locator.evaluate((node) => getComputedStyle(node).color);
+
+  await name.waitFor();
+  const darkColor = await color(tree);
+  assert.equal(await color(name), darkColor);
+  assert.equal(await color(icon), darkColor);
+
+  await page.getByLabel("浅色主题", { exact: true }).press("Space");
+  await page.locator('html[data-theme="light"]').waitFor();
+  const lightColor = await color(tree);
+  assert.notEqual(lightColor, darkColor);
+  // 节点文字有颜色过渡，等待它跟随新主题后再检查图标。
+  await page.waitForFunction(
+    ([node, expected]) => getComputedStyle(node).color === expected,
+    [await name.elementHandle(), lightColor],
+    { timeout: 5000 },
+  );
+  assert.equal(await color(icon), lightColor);
+});
+
 test("会话筛选、刷新和重置使用正确条件，断开末页会话后回退", async (t) => {
   const { page, queries } = await fixture(t);
   await openSessions(page);
