@@ -5,7 +5,7 @@
   "license": "Apache-2.0",
   "type": "module",
   "engines": {
-    "node": ">=22.12.0",
+    "node": ">=22.22.1",
     "pnpm": ">=9.12.1"
   },
   "scripts": {
@@ -15,14 +15,14 @@
     "docs:update-package": "pnpm dlx vp-update"
   },
   "devDependencies": {
-    "@vuepress/bundler-vite": "2.0.0-rc.31",
-    "@vuepress/plugin-search": "2.0.0-rc.134",
-    "@vuepress/plugin-slimsearch": "2.0.0-rc.134",
-    "sass-embedded": "^1.104.1",
-    "vue": "^3.5.43",
-    "vuepress": "2.0.0-rc.31",
+    "@vuepress/bundler-vite": "2.0.0-rc.32",
+    "@vuepress/plugin-search": "2.0.0-rc.139",
+    "@vuepress/plugin-slimsearch": "2.0.0-rc.139",
+    "sass-embedded": "^1.108.2",
+    "vue": "^3.5.47",
+    "vuepress": "2.0.0-rc.32",
     "vuepress-plugin-llms": "1.0.1",
-    "vuepress-shared": "2.0.0-rc.109",
-    "vuepress-theme-hope": "2.0.0-rc.109"
+    "vuepress-shared": "2.0.0-rc.111",
+    "vuepress-theme-hope": "2.0.0-rc.111"
   }
 }
