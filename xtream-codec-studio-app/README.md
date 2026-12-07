@@ -72,7 +72,7 @@ java -Dxtream.studio.port=9000 -Dxtream.studio.log-level=WARN \
   -jar xtream-codec-studio-app/build/libs/xtream-codec-studio-app-0.11.0-all.jar
 ```
 
-应用通过 SLF4J 使用 Logback，默认输出带时间、级别、线程及来源的 UTF-8 控制台日志，可直接通过 `docker logs` 查看。高级日志配置可使用 `-Dlogback.configurationFile=/path/to/logback.xml` 提供自己的 Logback 配置。JVM 参数使用 Java 原生 `JAVA_TOOL_OPTIONS`，例如 `JAVA_TOOL_OPTIONS="-Xms128m -Xmx512m"`；这些选项也可以直接放在 `java -jar` 前。
+应用通过 SLF4J 使用 Logback，默认异步写入 UTF-8 控制台日志和 `logs/xtream-codec-studio-app/` 下按级别滚动的文件。控制台日志可通过 `docker logs` 查看。日志目录相对于进程的工作目录，可通过 `-Dxtream.studio.log-dir` 或 `XTREAM_STUDIO_LOG_DIR` 指定。多个实例从同一目录启动时，为每个实例设置独立的日志目录。可使用 `-Dlogback.configurationFile=/path/to/logback.xml` 提供自定义 Logback 配置。JVM 参数使用 Java 原生 `JAVA_TOOL_OPTIONS`，例如 `JAVA_TOOL_OPTIONS="-Xms128m -Xmx512m"`，也可以直接放在 `java -jar` 前。
 
 ## Docker
 

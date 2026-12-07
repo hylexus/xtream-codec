@@ -86,7 +86,7 @@ java -Dxtream.studio.port=9000 \
 
 相对数据路径以进程的当前工作目录为基准；服务器部署时可以改用固定的绝对路径。默认目录中的 `~` 表示运行 Java 进程的用户主目录。
 
-日志默认输出到控制台。需要调整 JVM 内存时，可设置 `JAVA_TOOL_OPTIONS="-Xms128m -Xmx512m"`；需要自定义 Logback 配置时，使用 `-Dlogback.configurationFile=/path/to/logback.xml`。
+日志默认异步写入控制台和当前工作目录下的 `logs/xtream-codec-studio-app/`，文件按级别独立滚动。可以通过 `-Dxtream.studio.log-dir` 或 `XTREAM_STUDIO_LOG_DIR` 指定日志目录。需要调整 JVM 内存时，可设置 `JAVA_TOOL_OPTIONS="-Xms128m -Xmx512m"`。需要自定义 Logback 配置时，使用 `-Dlogback.configurationFile=/path/to/logback.xml`。
 
 ## 工作区持久化与备份
 
