@@ -20,4 +20,5 @@ dependencies {
     testImplementation("org.mockito:mockito-core")
     testImplementation("com.googlecode.aviator:aviator")
     testImplementation("org.mvel:mvel2")
+    testImplementation("org.bouncycastle:bcprov-jdk18on")
 }
