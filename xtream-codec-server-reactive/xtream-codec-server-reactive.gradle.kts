@@ -11,6 +11,7 @@ dependencies {
     compileOnly("io.projectreactor:reactor-core-micrometer")
     compileOnly("com.lmax:disruptor")
     testImplementation("io.projectreactor:reactor-core-micrometer")
+    testImplementation("org.mockito:mockito-core")
     testRuntimeOnly("com.lmax:disruptor")
 
 }
