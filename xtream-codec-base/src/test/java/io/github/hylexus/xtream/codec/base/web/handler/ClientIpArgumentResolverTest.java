@@ -39,7 +39,7 @@ class ClientIpArgumentResolverTest {
     // ---- XtreamWebUtils.getClientIp (header provider 路径) ----
 
     @Test
-    void xForwardedForHeaderWins() {
+    void forwardedForHeaderWins() {
         final Optional<String> ip = XtreamWebUtils.getClientIp(
                 header -> "X-Forwarded-For".equals(header) ? "203.0.113.10, 10.0.0.1" : null
         );

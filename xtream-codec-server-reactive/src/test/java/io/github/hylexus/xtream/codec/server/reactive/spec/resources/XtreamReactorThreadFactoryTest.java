@@ -21,7 +21,6 @@ import reactor.core.scheduler.NonBlocking;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -119,12 +118,6 @@ class XtreamReactorThreadFactoryTest {
     void uncaughtExceptionOnNullHandlerIsNoOp() {
         // 三参数构造使用默认日志处理器，调用不应抛出异常
         final var factory = new XtreamReactorThreadFactory("log", false, false);
-        final AtomicReference<Throwable> caught = new AtomicReference<>();
-        try {
-            factory.uncaughtException(Thread.currentThread(), new RuntimeException("不应抛出"));
-        } catch (Exception e) {
-            caught.set(e);
-        }
-        assertNull(caught.get());
+        assertDoesNotThrow(() -> factory.uncaughtException(Thread.currentThread(), new RuntimeException("不应抛出")));
     }
 }

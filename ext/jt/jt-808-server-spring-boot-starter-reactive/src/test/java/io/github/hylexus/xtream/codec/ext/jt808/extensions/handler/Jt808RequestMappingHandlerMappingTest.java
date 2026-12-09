@@ -49,10 +49,12 @@ class Jt808RequestMappingHandlerMappingTest {
     @Jt808RequestHandler
     static class SampleHandler {
         @Jt808RequestHandlerMapping(messageIds = {0x0100}, versions = {Jt808ProtocolVersion.AUTO_DETECTION})
-        public void register() {}
+        public void register() {
+        }
 
         @Jt808RequestHandlerMapping(messageIds = {0x0200}, versions = {Jt808ProtocolVersion.VERSION_2013, Jt808ProtocolVersion.VERSION_2019})
-        public void location() {}
+        public void location() {
+        }
     }
 
     @BeforeEach

@@ -56,16 +56,29 @@ class Jt808ArgumentResolversTest {
 
     @SuppressWarnings("unused")
     static class Handlers {
-        void withMessage(SampleMessage message) {}
-        void withEntity(Jt808RequestEntity<SampleBody> entity) {}
-        void withByteBufEntity(Jt808RequestEntity<ByteBuf> entity) {}
-        void withPlain(String s) {}
+        void withMessage(SampleMessage message) {
+        }
+
+        void withEntity(Jt808RequestEntity<SampleBody> entity) {
+        }
+
+        void withByteBufEntity(Jt808RequestEntity<ByteBuf> entity) {
+        }
+
+        void withPlain(String s) {
+        }
     }
 
     public static class SampleBody {
         private final String value;
-        public SampleBody(String value) { this.value = value; }
-        public String getValue() { return this.value; }
+
+        public SampleBody(String value) {
+            this.value = value;
+        }
+
+        public String getValue() {
+            return this.value;
+        }
     }
 
     private static XtreamMethodParameter param(int index, String methodName, Class<?>... paramTypes) {
@@ -224,5 +237,7 @@ class Jt808ArgumentResolversTest {
     }
 
     @SuppressWarnings("unused")
-    private static Mono<Void> unused() { return Mono.empty(); }
+    private static Mono<Void> unused() {
+        return Mono.empty();
+    }
 }
