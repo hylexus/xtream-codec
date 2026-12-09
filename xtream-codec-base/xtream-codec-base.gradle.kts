@@ -21,6 +21,7 @@ dependencies {
     testCompileOnly("org.springframework.boot:spring-boot-starter-web")
     testCompileOnly("org.springframework.boot:spring-boot-starter-webflux")
     testRuntimeOnly("org.springframework.boot:spring-boot-starter-web")
+    testRuntimeOnly("org.springframework.boot:spring-boot-starter-webflux")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
 }
