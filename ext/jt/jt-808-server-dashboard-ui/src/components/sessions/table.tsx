@@ -1,5 +1,11 @@
 import { useTranslation } from "react-i18next";
-import { AlertDialog, Button, Chip, Tooltip } from "@heroui/react";
+import {
+  AlertDialog,
+  Button,
+  Chip,
+  type SortDescriptor,
+  Tooltip,
+} from "@heroui/react";
 import { RefreshCw, Unplug } from "lucide-react";
 import { FC, Key, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useOutletContext } from "react-router-dom";
@@ -13,6 +19,11 @@ import { LinkMonitor } from "@/hooks/use-link-monitor.ts";
 import { Session, SessionType } from "@/types";
 import { request } from "@/utils/request.ts";
 import { LuEyeIcon } from "@/components/icons.tsx";
+
+const DEFAULT_SORT: SortDescriptor = {
+  column: "creationTime",
+  direction: "descending",
+};
 
 const ServerMap = {
   INSTRUCTION_SERVER: "sessions.instructionServer",
@@ -166,6 +177,7 @@ export const SessionTable: FC<SessionTableProps> = ({ type }) => {
   const taiwanese = i18n.resolvedLanguage === "zh-TW";
   const startMonitor = useOutletContext<LinkMonitor["start"]>();
   const [pageSize, setPageSize] = useState(10);
+  const [sort, setSort] = useState<SortDescriptor>(DEFAULT_SORT);
   const [searchInput, setSearchInput] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [disconnectTarget, setDisconnectTarget] = useState<Session>();
@@ -186,9 +198,16 @@ export const SessionTable: FC<SessionTableProps> = ({ type }) => {
       params.protocolVersion = filters.protocolVersion;
     }
     if (filters.protocolType) params.protocolType = filters.protocolType;
+    if (
+      sort.column !== DEFAULT_SORT.column ||
+      sort.direction !== DEFAULT_SORT.direction
+    ) {
+      params.sortBy = String(sort.column);
+      params.sortDirection = sort.direction === "descending" ? "desc" : "asc";
+    }
 
     return params;
-  }, [filters, searchTerm]);
+  }, [filters, searchTerm, sort]);
   const {
     setPage,
     page,
@@ -218,9 +237,15 @@ export const SessionTable: FC<SessionTableProps> = ({ type }) => {
       key: "id",
       label: t("sessions.id"),
       isRowHeader: true,
+      allowsSorting: true,
       width: "10.25rem",
     },
-    { key: "terminalId", label: t("common.terminal"), width: "12.25rem" },
+    {
+      key: "terminalId",
+      label: t("common.terminal"),
+      allowsSorting: true,
+      width: "12.25rem",
+    },
     { key: "remoteIp", label: t("sessions.clientAddress"), width: "10.5rem" },
     {
       key: "protocolVersion",
@@ -228,10 +253,16 @@ export const SessionTable: FC<SessionTableProps> = ({ type }) => {
       width: english ? "8rem" : taiwanese ? "7rem" : "5.5rem",
     },
     { key: "protocolType", label: t("common.protocol"), width: "5rem" },
-    { key: "creationTime", label: t("common.createdAt"), width: "9.5rem" },
+    {
+      key: "creationTime",
+      label: t("common.createdAt"),
+      allowsSorting: true,
+      width: "9.5rem",
+    },
     {
       key: "lastCommunicateTime",
       label: t("sessions.lastCommunication"),
+      allowsSorting: true,
       width: english ? "11.5rem" : "9.5rem",
     },
     { key: "operation", label: t("common.actions"), width: "6.5rem" },
@@ -246,6 +277,7 @@ export const SessionTable: FC<SessionTableProps> = ({ type }) => {
   };
 
   const handleFilterReset = () => {
+    setSort(DEFAULT_SORT);
     setSearchInput("");
     setSearchTerm("");
     setFilters({
@@ -339,7 +371,7 @@ export const SessionTable: FC<SessionTableProps> = ({ type }) => {
         ariaLabel={t(TABLE_LABEL[type])}
         columns={columns}
         emptyMessage={
-          Object.keys(queryParams).length > 0
+          searchTerm || filters.protocolVersion || filters.protocolType
             ? t("common.noMatch")
             : t("sessions.noSessions")
         }
@@ -378,6 +410,7 @@ export const SessionTable: FC<SessionTableProps> = ({ type }) => {
         )}
         searchPlaceholder={t("sessions.searchPlaceholder")}
         searchValue={searchInput}
+        sortDescriptor={sort}
         tableRootProps={{
           variant: "primary",
           className:
@@ -387,6 +420,10 @@ export const SessionTable: FC<SessionTableProps> = ({ type }) => {
         onPageChange={setPage}
         onPageSizeChange={setPageSize}
         onSearchChange={setSearchInput}
+        onSortChange={(nextSort) => {
+          setSort(nextSort);
+          setPage(1);
+        }}
       />
       <AlertDialog.Backdrop
         isKeyboardDismissDisabled={disconnecting}

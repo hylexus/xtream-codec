@@ -26,13 +26,14 @@ import io.github.hylexus.xtream.codec.ext.jt808.spec.Jt808AttachmentSessionManag
 import io.github.hylexus.xtream.codec.ext.jt808.spec.Jt808Session;
 import io.github.hylexus.xtream.codec.ext.jt808.spec.Jt808SessionManager;
 import io.github.hylexus.xtream.codec.server.reactive.spec.XtreamSessionManager;
-import org.jspecify.annotations.Nullable;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Mono;
 
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -82,15 +83,50 @@ public class BuiltinJt808DashboardSessionController {
     }
 
     private PageableVo<Jt808SessionVo> doSearch(Jt808SessionQueryDto dto, XtreamSessionManager<Jt808Session> manager) {
-        final Predicate<Jt808Session> filter = createFilter(dto);
-        final long total = manager.count(filter);
-        if (total <= 0) {
-            return PageableVo.empty();
+        final boolean descending = switch (dto.getSortDirection()) {
+            case "asc" -> false;
+            case "desc" -> true;
+            default -> throw XtreamHttpException.badRequest("Unsupported sortDirection");
+        };
+        final Comparator<Jt808Session> primary = switch (dto.getSortBy()) {
+            case "id" -> Comparator.comparing(Jt808Session::id);
+            case "terminalId" -> Comparator.comparing(Jt808Session::terminalId);
+            case "creationTime" -> Comparator.comparing(Jt808Session::creationTime);
+            // 最后通信时间随报文更新，不能直接比较会话对象。
+            case "lastCommunicateTime" -> null;
+            default -> throw XtreamHttpException.badRequest("Unsupported sortBy");
+        };
+
+        final Predicate<Jt808Session> filter = this.createFilter(dto);
+        final boolean filtered = dto.getProtocolVersion() != null || dto.getProtocolType() != null || StringUtils.hasText(dto.getKeyword());
+
+        final long total = filtered ? manager.count(filter) : manager.count();
+        final int page = dto.getPageNumber();
+        final int size = dto.getPageSize();
+        final long offset = (page - 1L) * size;
+        if (offset >= total) {
+            return PageableVo.of(total, List.of());
         }
-        final List<Jt808SessionVo> list = manager
-                .list(dto.getPageNumber(), dto.getPageSize(), filter, this::convertToVo)
-                .toList();
+
+        final List<Jt808SessionVo> list;
+        if (primary == null) {
+            final var byTime = Comparator.comparing(SessionSnapshot::lastCommunicateTime);
+            list = manager.list()
+                    .filter(filter)
+                    .map(it -> new SessionSnapshot(it, it.lastCommunicateTime()))
+                    .sorted((descending ? byTime.reversed() : byTime).thenComparing(it -> it.session().id()))
+                    .skip(offset)
+                    .limit(size)
+                    .map(it -> this.convertToVo(it.session(), it.lastCommunicateTime()))
+                    .toList();
+        } else {
+            final var order = (descending ? primary.reversed() : primary).thenComparing(Jt808Session::id);
+            list = manager.list(page, size, filter, order, it -> this.convertToVo(it, it.lastCommunicateTime())).toList();
+        }
         return PageableVo.of(total, list);
+    }
+
+    private record SessionSnapshot(Jt808Session session, Instant lastCommunicateTime) {
     }
 
     Predicate<Jt808Session> createFilter(Jt808SessionQueryDto dto) {
@@ -112,7 +148,7 @@ public class BuiltinJt808DashboardSessionController {
         return predicate;
     }
 
-    Jt808SessionVo convertToVo(Jt808Session it) {
+    private Jt808SessionVo convertToVo(Jt808Session it, Instant lastCommunicateTime) {
         final InetSocketAddress remoteAddress = it.remoteAddress();
         final InetAddress remoteIp = remoteAddress.getAddress();
         return new Jt808SessionVo()
@@ -124,7 +160,7 @@ public class BuiltinJt808DashboardSessionController {
                 .setProtocolVersion(it.protocolVersion())
                 .setProtocolType(it.type())
                 .setCreationTime(it.creationTime())
-                .setLastCommunicateTime(it.lastCommunicateTime())
+                .setLastCommunicateTime(lastCommunicateTime)
                 ;
     }
 }

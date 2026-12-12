@@ -1,4 +1,4 @@
-import { Table } from "@heroui/react";
+import { type SortDescriptor, Table } from "@heroui/react";
 import clsx from "clsx";
 import { ComponentProps, CSSProperties, Fragment, Key, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -12,6 +12,7 @@ export type DataTableColumn<T> = {
   key: keyof T | string;
   label: string;
   isRowHeader?: boolean;
+  allowsSorting?: boolean;
   width?: CSSProperties["width"];
 };
 
@@ -26,6 +27,8 @@ type DataTableProps<T extends { id?: string }> = {
   pageSize: number;
   onPageChange: (page: number) => void;
   onPageSizeChange: (pageSize: number) => void;
+  sortDescriptor?: SortDescriptor;
+  onSortChange?: (sort: SortDescriptor) => void;
   renderCell: (item: T, columnKey: Key) => ReactNode;
   renderRowDetails?: (item: T) => ReactNode;
   actions?: ReactNode;
@@ -55,6 +58,8 @@ export function DataTable<T extends { id?: string }>({
   pageSize,
   onPageChange,
   onPageSizeChange,
+  sortDescriptor,
+  onSortChange,
   renderCell,
   renderRowDetails,
   actions,
@@ -113,7 +118,9 @@ export function DataTable<T extends { id?: string }>({
             <Table.Content
               aria-label={ariaLabel}
               className={fixedLayout ? "table-fixed" : undefined}
+              sortDescriptor={sortDescriptor}
               style={{ minWidth: fixedLayoutMinWidth }}
+              onSortChange={onSortChange}
             >
               <Table.Header
                 className={stickyHeader ? "sticky top-0 z-10" : undefined}
@@ -121,11 +128,24 @@ export function DataTable<T extends { id?: string }>({
                 {columns.map((column) => (
                   <Table.Column
                     key={String(column.key)}
+                    allowsSorting={column.allowsSorting}
                     className={fixedLayout ? "whitespace-nowrap" : undefined}
+                    id={column.allowsSorting ? String(column.key) : undefined}
                     isRowHeader={column.isRowHeader}
                     style={{ width: column.width }}
                   >
-                    {column.label}
+                    {column.allowsSorting
+                      ? ({ sortDirection }) => (
+                          <Table.SortableColumnHeader
+                            className={
+                              sortDirection ? "text-accent" : undefined
+                            }
+                            sortDirection={sortDirection}
+                          >
+                            {column.label}
+                          </Table.SortableColumnHeader>
+                        )
+                      : column.label}
                   </Table.Column>
                 ))}
               </Table.Header>

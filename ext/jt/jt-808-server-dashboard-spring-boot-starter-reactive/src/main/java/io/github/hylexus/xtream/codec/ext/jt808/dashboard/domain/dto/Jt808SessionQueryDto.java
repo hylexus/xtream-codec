@@ -27,6 +27,26 @@ public class Jt808SessionQueryDto extends PageableDto {
     private @Nullable String keyword;
     private @Nullable Jt808ProtocolVersion protocolVersion;
     private XtreamInbound.@Nullable Type protocolType;
+    private String sortBy = "creationTime";
+    private String sortDirection = "desc";
+
+    public String getSortBy() {
+        return this.sortBy;
+    }
+
+    public Jt808SessionQueryDto setSortBy(String sortBy) {
+        this.sortBy = sortBy;
+        return this;
+    }
+
+    public String getSortDirection() {
+        return this.sortDirection;
+    }
+
+    public Jt808SessionQueryDto setSortDirection(String sortDirection) {
+        this.sortDirection = sortDirection;
+        return this;
+    }
 
     public @Nullable String getKeyword() {
         return keyword;
@@ -61,6 +81,8 @@ public class Jt808SessionQueryDto extends PageableDto {
                 .add("keyword='" + keyword + "'")
                 .add("protocolVersion=" + protocolVersion)
                 .add("protocolType=" + protocolType)
+                .add("sortBy=" + this.sortBy)
+                .add("sortDirection=" + this.sortDirection)
                 .toString();
     }
 }

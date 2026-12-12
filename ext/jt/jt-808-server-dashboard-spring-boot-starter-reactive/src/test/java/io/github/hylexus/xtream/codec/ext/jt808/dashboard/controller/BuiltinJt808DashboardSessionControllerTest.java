@@ -20,6 +20,7 @@ package io.github.hylexus.xtream.codec.ext.jt808.dashboard.controller;
 import io.github.hylexus.xtream.codec.base.web.exception.XtreamHttpException;
 import io.github.hylexus.xtream.codec.ext.jt808.dashboard.domain.dto.Jt808SessionQueryDto;
 import io.github.hylexus.xtream.codec.ext.jt808.dashboard.domain.values.Jt808DashboardSimpleValues.Jt808DashboardSessionCloseReason;
+import io.github.hylexus.xtream.codec.ext.jt808.dashboard.domain.vo.Jt808SessionVo;
 import io.github.hylexus.xtream.codec.ext.jt808.spec.Jt808AttachmentSessionManager;
 import io.github.hylexus.xtream.codec.ext.jt808.spec.Jt808ProtocolVersion;
 import io.github.hylexus.xtream.codec.ext.jt808.spec.Jt808ServerType;
@@ -34,6 +35,7 @@ import java.net.InetSocketAddress;
 import java.net.UnknownHostException;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 
@@ -59,6 +61,7 @@ class BuiltinJt808DashboardSessionControllerTest {
         final var wrongTransport = session("wrong-transport", "013900000002", V2019, XtreamInbound.Type.UDP);
         final var unrelated = session("unrelated", "014000000001", V2019, XtreamInbound.Type.TCP);
         final var sameId = session("SESSION-0139", "012345678901", V2019, XtreamInbound.Type.TCP);
+        when(byTerminal.creationTime()).thenReturn(CREATED_AT.plusSeconds(1));
         when(byId.role()).thenReturn(Jt808ServerType.INSTRUCTION_SERVER);
         when(sameId.role()).thenReturn(Jt808ServerType.ATTACHMENT_SERVER);
         when(byId.remoteAddress()).thenReturn(new InetSocketAddress(InetAddress.getByAddress(new byte[]{(byte) 192, 0, 2, 10}), 3001));
@@ -99,6 +102,81 @@ class BuiltinJt808DashboardSessionControllerTest {
         final var empty = controller.instructionSessionList(query);
         assertEquals(0, empty.getTotal());
         assertTrue(empty.getData().isEmpty());
+    }
+
+    @Test
+    void bothManagersDefaultToNewestFirstThenSessionIdAndCountWithoutScanning() {
+        final var first = session("c", "01", V2019, XtreamInbound.Type.TCP);
+        final var second = session("a", "02", V2019, XtreamInbound.Type.TCP);
+        final var third = session("b", "02", V2019, XtreamInbound.Type.UDP);
+        when(third.creationTime()).thenReturn(CREATED_AT.plusSeconds(1));
+        when(this.instruction.count()).thenReturn(3L);
+        when(this.attachment.count()).thenReturn(3L);
+        when(this.instruction.list()).thenAnswer(ignored -> Stream.of(third, first, second));
+        when(this.attachment.list()).thenAnswer(ignored -> Stream.of(third, first, second));
+
+        final var query = new Jt808SessionQueryDto().setKeyword("  ");
+        final var expected = List.of("b", "a", "c");
+        assertEquals(expected, this.controller.instructionSessionList(query).getData().stream().map(Jt808SessionVo::getId).toList());
+        assertEquals(expected, this.controller.attachmentSessionList(query).getData().stream().map(Jt808SessionVo::getId).toList());
+        verify(this.instruction).list();
+        verify(this.attachment).list();
+
+        query.setSortBy("terminalId").setSortDirection("desc");
+        assertEquals(List.of("a", "b", "c"), this.controller.attachmentSessionList(query).getData().stream().map(Jt808SessionVo::getId).toList());
+        query.setSortBy("id");
+        assertEquals(List.of("c", "b", "a"), this.controller.instructionSessionList(query).getData().stream().map(Jt808SessionVo::getId).toList());
+    }
+
+    @Test
+    void rejectsUnknownSortOptionsBeforeCounting() {
+        final var invalidColumn = new Jt808SessionQueryDto().setSortBy("remoteIp");
+        final var invalidDirection = new Jt808SessionQueryDto().setSortDirection("unknown");
+        assertEquals(400, assertThrows(XtreamHttpException.class, () -> this.controller.instructionSessionList(invalidColumn)).getStatus());
+        assertEquals(400, assertThrows(XtreamHttpException.class, () -> this.controller.attachmentSessionList(invalidDirection)).getStatus());
+        verifyNoInteractions(this.instruction, this.attachment);
+    }
+
+    @Test
+    void sortsMatchingSessionsBeforePagingAndConvertsOnlyTheRequestedPage() {
+        final var older = session("b", "01", V2019, XtreamInbound.Type.TCP);
+        final var newer = session("a", "02", V2019, XtreamInbound.Type.TCP);
+        final var excluded = session("c", "03", V2019, XtreamInbound.Type.UDP);
+        when(newer.creationTime()).thenReturn(CREATED_AT.plusSeconds(1));
+        when(this.instruction.list()).thenAnswer(ignored -> Stream.of(older, excluded, newer));
+        final var query = new Jt808SessionQueryDto().setProtocolType(XtreamInbound.Type.TCP).setSortBy("creationTime").setSortDirection("desc");
+        query.setPageNumber(2).setPageSize(1);
+        final var result = this.controller.instructionSessionList(query);
+        assertEquals(2, result.getTotal());
+        assertEquals("b", result.getData().getFirst().getId());
+        verify(newer, never()).lastCommunicateTime();
+        verify(excluded, never()).lastCommunicateTime();
+    }
+
+    @Test
+    void sortsAndDisplaysTheSameCommunicationTimeEvenWhenItChanges() {
+        final var older = session("c", "01", V2019, XtreamInbound.Type.TCP);
+        final var newer = session("b", "02", V2019, XtreamInbound.Type.TCP);
+        final var tied = session("a", "03", V2019, XtreamInbound.Type.TCP);
+        final var excluded = session("d", "04", V2013, XtreamInbound.Type.TCP);
+        when(older.lastCommunicateTime()).thenReturn(CREATED_AT, LAST_COMMUNICATION.plusSeconds(1));
+        when(this.attachment.list()).thenAnswer(ignored -> Stream.of(older, newer, excluded, tied));
+        final var query = new Jt808SessionQueryDto().setProtocolVersion(V2019).setSortBy("lastCommunicateTime").setSortDirection("desc");
+        final var result = this.controller.attachmentSessionList(query);
+        assertEquals(3, result.getTotal());
+        assertEquals(List.of("a", "b", "c"), result.getData().stream().map(Jt808SessionVo::getId).toList());
+        assertEquals(CREATED_AT, result.getData().getLast().getLastCommunicateTime());
+        verify(older).lastCommunicateTime();
+        verify(newer).lastCommunicateTime();
+        verify(tied).lastCommunicateTime();
+        verify(excluded, never()).lastCommunicateTime();
+
+        query.setSortDirection("asc").setPageSize(1).setPageNumber(3);
+        assertEquals("c", this.controller.attachmentSessionList(query).getData().getFirst().getId());
+        query.setPageNumber(Integer.MAX_VALUE).setPageSize(100);
+        final var beyond = this.controller.attachmentSessionList(query);
+        assertEquals(3, beyond.getTotal());
+        assertTrue(beyond.getData().isEmpty());
     }
 
     @Test

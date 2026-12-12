@@ -93,13 +93,13 @@ async function openSessions(page) {
     .waitFor();
 }
 
-async function waitForQuery(page, action, expected) {
+async function waitForQuery(page, action, expected, type = "instruction") {
   const response = page.waitForResponse((candidate) => {
     const url = new URL(candidate.url());
 
     return (
       candidate.request().method() === "GET" &&
-      url.pathname.endsWith("/session/instruction-sessions") &&
+      url.pathname.endsWith(`/session/${type}-sessions`) &&
       [...url.searchParams].length === Object.keys(expected).length &&
       Object.entries(expected).every(
         ([key, value]) => url.searchParams.get(key) === value,
@@ -225,6 +225,58 @@ test("会话筛选、刷新和重置使用正确条件，断开末页会话后�
     0,
   );
 });
+
+for (const type of ["instruction", "attachment"]) {
+  test(`${type} 会话默认按创建时间降序，切换排序保留筛选并回到首页`, async (t) => {
+    const { page } = await fixture(t);
+    const first = { pageNumber: "1", pageSize: "10" };
+    const filtered = { ...first, protocolType: "TCP" };
+    const header = (name) => page.getByRole("columnheader", { name });
+    const click = (target, expected) =>
+      waitForQuery(page, () => target.click(), expected, type);
+    const refresh = page.getByRole("button", { name: "刷新会话列表" });
+    const next = page.getByRole("button", { name: "第 2 页" });
+
+    await page.goto(new URL(`sessions/${type}`, base).href);
+    assert.equal(
+      await header("创建时间").getAttribute("aria-sort"),
+      "descending",
+    );
+    assert.equal(
+      await page.locator('th[data-allows-sorting="true"]').count(),
+      4,
+    );
+    await click(page.getByRole("tab", { name: "TCP", exact: true }), filtered);
+    await click(next, { ...filtered, pageNumber: "2" });
+
+    const sorted = {
+      ...filtered,
+      sortBy: "lastCommunicateTime",
+      sortDirection: "asc",
+    };
+    await click(header("最后通信"), sorted);
+    assert.equal(
+      await header("最后通信").getAttribute("aria-sort"),
+      "ascending",
+    );
+    const descending = { ...sorted, sortDirection: "desc" };
+    await click(header("最后通信"), descending);
+    assert.equal(
+      await header("最后通信").getAttribute("aria-sort"),
+      "descending",
+    );
+    const second = { ...descending, pageNumber: "2" };
+    await click(next, second);
+    await click(refresh, second);
+
+    await page.getByRole("button", { name: "重置会话筛选" }).click();
+    await page
+      .locator('th[aria-sort="descending"]')
+      .getByText("创建时间")
+      .waitFor();
+    await click(refresh, first);
+  });
+}
 
 test("相对时间在页面重新渲染时保留快照，在刷新后重新计算", async (t) => {
   const { page } = await fixture(t);

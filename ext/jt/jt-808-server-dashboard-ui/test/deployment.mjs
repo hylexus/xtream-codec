@@ -83,6 +83,16 @@ async function verifyLinkMonitor(page) {
     await connectTerminal(other);
     other.write(Buffer.from(otherHeartbeat, "hex"));
     await waitForSession(otherId);
+    const newest = await pageData(page, `${sessionsPath}?pageSize=1`);
+    assert.equal(newest[0].terminalId, otherId);
+    const sorted = await pageData(
+      page,
+      `${sessionsPath}?sortBy=terminalId&sortDirection=asc&pageSize=1`,
+    );
+    assert.deepEqual(
+      sorted.map((row) => row.terminalId),
+      [targetId],
+    );
     target.write(Buffer.from(targetHeartbeat, "hex"));
 
     const monitor = page.locator("#link-monitor-panel");
