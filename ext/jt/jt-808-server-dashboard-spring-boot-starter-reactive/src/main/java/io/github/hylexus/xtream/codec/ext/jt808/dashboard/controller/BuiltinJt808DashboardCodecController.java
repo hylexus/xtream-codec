@@ -36,6 +36,7 @@ import org.springframework.util.StringUtils;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Predicate;
@@ -58,18 +59,35 @@ public class BuiltinJt808DashboardCodecController {
     }
 
     @GetMapping("/codec-metadata")
-    public PageableVo<FieldCodecRegistry.CodecDescriptor> codecDescriptors(@Validated CodecMetadataDto dto) {
+    public PageableVo<FieldCodecRegistry.CodecDescriptor> codecDescriptors(
+            @Validated CodecMetadataDto dto,
+            @RequestParam(required = false) String sortBy,
+            @RequestParam(defaultValue = "asc") String sortDirection) {
+        final boolean descending = switch (sortDirection) {
+            case "asc" -> false;
+            case "desc" -> true;
+            default -> throw XtreamHttpException.badRequest("Unsupported sortDirection");
+        };
+        final Comparator<FieldCodecRegistry.CodecDescriptor> primary = switch (sortBy) {
+            case null -> null;
+            case "key" -> Comparator.comparing(FieldCodecRegistry.CodecDescriptor::key);
+            case "rawClassName" -> Comparator.comparing(it -> StringUtils.unqualify(it.rawClassName()));
+            default -> throw XtreamHttpException.badRequest("Unsupported sortBy");
+        };
         final FieldCodecRegistry codecRegistry = this.beanMetadataRegistry.getFieldCodecRegistry();
-
         final Predicate<FieldCodecRegistry.CodecDescriptor> filter = createFilter(dto);
         final long total = codecRegistry.descriptors().filter(filter).count();
-        if (total <= 0) {
-            return PageableVo.empty();
+        final long offset = dto.getOffset();
+        if (offset >= total) {
+            return PageableVo.of(total, List.of());
         }
 
-        final List<FieldCodecRegistry.CodecDescriptor> data = codecRegistry.descriptors()
-                .filter(filter)
-                .skip((dto.getOffset()))
+        final var matches = codecRegistry.descriptors().filter(filter);
+        final var sorted = primary == null
+                ? matches
+                : matches.sorted((descending ? primary.reversed() : primary).thenComparing(FieldCodecRegistry.CodecDescriptor::key));
+        final List<FieldCodecRegistry.CodecDescriptor> data = sorted
+                .skip(offset)
                 .limit(dto.getPageSize())
                 .toList();
         return PageableVo.of(total, data);

@@ -1,5 +1,12 @@
 import { useTranslation } from "react-i18next";
-import { Button, Chip, Input, Label, TextField } from "@heroui/react";
+import {
+  Button,
+  Chip,
+  Input,
+  Label,
+  type SortDescriptor,
+  TextField,
+} from "@heroui/react";
 import { ChevronRight } from "lucide-react";
 import { FC, Key, useCallback, useMemo, useState } from "react";
 
@@ -18,8 +25,13 @@ type CodecMetadata = {
 };
 
 const columns: DataTableColumn<CodecMetadata>[] = [
-  { key: "key", label: "metadata.key", isRowHeader: true },
-  { key: "rawClassName", label: "metadata.implementation", width: "34%" },
+  { key: "key", label: "metadata.key", isRowHeader: true, allowsSorting: true },
+  {
+    key: "rawClassName",
+    label: "metadata.implementation",
+    width: "34%",
+    allowsSorting: true,
+  },
   { key: "isBuiltin", label: "metadata.source", width: "6rem" },
   { key: "signedness", label: "metadata.signedness", width: "6.5rem" },
   { key: "endian", label: "metadata.endian", width: "6rem" },
@@ -108,6 +120,7 @@ const CodecDetail: FC<{ item: CodecMetadata }> = ({ item }) => {
 export const CodecMetadataPage = () => {
   const { t } = useTranslation();
   const [pageSize, setPageSize] = useState(10);
+  const [sort, setSort] = useState<SortDescriptor>();
   const [filterKey, setFilterKey] = useState("");
   const [filterClassName, setFilterClassName] = useState("");
   const [filterCharset, setFilterCharset] = useState("");
@@ -118,7 +131,7 @@ export const CodecMetadataPage = () => {
     () => new Set(),
   );
 
-  const extraParams = useMemo(() => {
+  const filters = useMemo(() => {
     const params: Record<string, string> = {};
 
     if (filterKey) params.key = filterKey;
@@ -147,7 +160,13 @@ export const CodecMetadataPage = () => {
     isLoading,
     isValidating,
     mutate,
-  } = usePageList<CodecMetadata>("codec/codec-metadata", pageSize, extraParams);
+  } = usePageList<CodecMetadata>("codec/codec-metadata", pageSize, {
+    ...filters,
+    ...(sort && {
+      sortBy: String(sort.column),
+      sortDirection: sort.direction === "ascending" ? "asc" : "desc",
+    }),
+  });
 
   const onFilterChange = useCallback(
     (setter: (v: string) => void) => (value: string) => {
@@ -343,7 +362,7 @@ export const CodecMetadataPage = () => {
           label: t(column.label),
         }))}
         emptyMessage={
-          Object.keys(extraParams).length > 0
+          Object.keys(filters).length > 0
             ? t("common.noMatch")
             : t("common.noData")
         }
@@ -367,6 +386,7 @@ export const CodecMetadataPage = () => {
         renderRowDetails={(item) =>
           expandedKeys.has(item.key) ? <CodecDetail item={item} /> : null
         }
+        sortDescriptor={sort}
         tableRootProps={{
           variant: "primary",
           className: "[&_[data-slot=table-cell]]:py-1.5",
@@ -377,6 +397,11 @@ export const CodecMetadataPage = () => {
           setPage(nextPage);
         }}
         onPageSizeChange={setPageSize}
+        onSortChange={(nextSort) => {
+          setSort(nextSort);
+          setExpandedKeys(new Set());
+          setPage(1);
+        }}
       />
     </PageSection>
   );

@@ -46,6 +46,9 @@ async function fixture(t) {
 
   const queries = [];
   const rows = Array.from({ length: 11 }, (_, index) => session(index + 1));
+  await context.route("**/dashboard-api/jt808/**", (route) =>
+    route.fulfill({ status: 404, json: {} }),
+  );
   await context.route("**/dashboard-api/jt808/server-info", (route) =>
     route.fulfill({ json: { dependencies: {}, java: {}, os: {} } }),
   );
@@ -93,13 +96,18 @@ async function openSessions(page) {
     .waitFor();
 }
 
-async function waitForQuery(page, action, expected, type = "instruction") {
+async function waitForQuery(
+  page,
+  action,
+  expected,
+  endpoint = "/session/instruction-sessions",
+) {
   const response = page.waitForResponse((candidate) => {
     const url = new URL(candidate.url());
 
     return (
       candidate.request().method() === "GET" &&
-      url.pathname.endsWith(`/session/${type}-sessions`) &&
+      url.pathname.endsWith(endpoint) &&
       [...url.searchParams].length === Object.keys(expected).length &&
       Object.entries(expected).every(
         ([key, value]) => url.searchParams.get(key) === value,
@@ -233,7 +241,12 @@ for (const type of ["instruction", "attachment"]) {
     const filtered = { ...first, protocolType: "TCP" };
     const header = (name) => page.getByRole("columnheader", { name });
     const click = (target, expected) =>
-      waitForQuery(page, () => target.click(), expected, type);
+      waitForQuery(
+        page,
+        () => target.click(),
+        expected,
+        `/session/${type}-sessions`,
+      );
     const refresh = page.getByRole("button", { name: "刷新会话列表" });
     const next = page.getByRole("button", { name: "第 2 页" });
 
@@ -277,6 +290,148 @@ for (const type of ["instruction", "attachment"]) {
     await click(refresh, first);
   });
 }
+
+async function mockPagedList(page, endpoint, rows) {
+  await page.route(`**/dashboard-api/jt808${endpoint}*`, (route) => {
+    const { searchParams } = new URL(route.request().url());
+    const pageNumber = Number(searchParams.get("pageNumber"));
+    const pageSize = Number(searchParams.get("pageSize"));
+    const offset = (pageNumber - 1) * pageSize;
+
+    return route.fulfill({
+      json: { total: rows.length, data: rows.slice(offset, offset + pageSize) },
+    });
+  });
+}
+
+test("事件订阅默认按创建时间降序，切换方向后回到首页，翻页和刷新保留方向", async (t) => {
+  const { page } = await fixture(t);
+  const endpoint = "/event-publisher/subscribers";
+  const rows = Array.from({ length: 11 }, (_, index) => ({
+    id: `subscriber-${index}`,
+    createdAt: "2026-11-30 22:19:58.000",
+  }));
+  await mockPagedList(page, endpoint, rows);
+  await page.goto(new URL("events/subscribers", base).href);
+
+  const header = page.getByRole("columnheader", { name: "创建时间" });
+  const nextPage = page.getByRole("button", { name: "第 2 页" });
+  const click = (target, query) =>
+    waitForQuery(
+      page,
+      () => target.click(),
+      { pageSize: "10", ...query },
+      endpoint,
+    );
+
+  assert.equal(await header.getAttribute("aria-sort"), "descending");
+  await click(nextPage, { pageNumber: "2" });
+  await click(header, { pageNumber: "1", sortDirection: "asc" });
+  assert.equal(await header.getAttribute("aria-sort"), "ascending");
+  const second = { pageNumber: "2", sortDirection: "asc" };
+  await click(nextPage, second);
+  await click(page.getByRole("button", { name: "刷新订阅列表" }), second);
+});
+
+test("编解码器按键和实现类切换排序，保留筛选并从第一页开始", async (t) => {
+  const { page } = await fixture(t);
+  const endpoint = "/codec/codec-metadata";
+  const rows = Array.from({ length: 11 }, (_, index) => ({
+    key: `test-codec-${index}`,
+    rawClassName: "test.Codec",
+    isBuiltin: true,
+    signedness: "NONE",
+    endian: "NONE",
+  }));
+  await mockPagedList(page, endpoint, rows);
+  await page.goto(new URL("codec-metadata", base).href);
+
+  const key = page.getByRole("columnheader", { name: "键" });
+  const implementation = page.getByRole("columnheader", { name: "实现类" });
+  const nextPage = page.getByRole("button", { name: "第 2 页" });
+  const query = { pageNumber: "1", pageSize: "10", key: "test-codec" };
+  const click = (target, expected) =>
+    waitForQuery(
+      page,
+      () => target.click(),
+      { ...query, ...expected },
+      endpoint,
+    );
+  assert.equal(await key.getAttribute("aria-sort"), "none");
+  await waitForQuery(
+    page,
+    () => page.getByPlaceholder("输入 key").fill("test-codec"),
+    query,
+    endpoint,
+  );
+  await click(nextPage, { pageNumber: "2" });
+  await click(key, { sortBy: "key", sortDirection: "asc" });
+  assert.equal(await key.getAttribute("aria-sort"), "ascending");
+  await click(implementation, { sortBy: "rawClassName", sortDirection: "asc" });
+  await click(implementation, {
+    sortBy: "rawClassName",
+    sortDirection: "desc",
+  });
+  assert.equal(await implementation.getAttribute("aria-sort"), "descending");
+  await click(nextPage, {
+    pageNumber: "2",
+    sortBy: "rawClassName",
+    sortDirection: "desc",
+  });
+});
+
+test("调度器按原始指标排序并用最新采样更新，缺失值始终放在末尾", async (t) => {
+  const { page } = await fixture(t);
+  await installControlledStreams(page, "/metrics/schedulers");
+  await page.goto(new URL("schedulers", base).href);
+  await page.waitForFunction(() =>
+    window.testStreams.some(({ signal }) => !signal.aborted),
+  );
+
+  const send = (samples) =>
+    page.evaluate(
+      (frames) =>
+        window.testStreams
+          .findLast(({ signal }) => !signal.aborted)
+          .sendSamples(frames),
+      samples.map((value) => ({ time: "2026-11-30 22:20:01.000", value })),
+    );
+  const rowHeaders = page.getByRole("rowheader");
+  const expectOrder = async (names) => {
+    await rowHeaders.first().getByText(names[0], { exact: true }).waitFor();
+    assert.deepEqual(await rowHeaders.allTextContents(), names);
+  };
+  const pending = page.getByRole("columnheader", { name: "待执行" });
+  const average = page.getByRole("columnheader", { name: "平均执行耗时" });
+  await send([
+    { name: "NoSample" },
+    {
+      name: "Fast",
+      value: { pending: { active: 10 }, completed: { count: 2, total: 0.02 } },
+    },
+    {
+      name: "Slow",
+      value: { pending: { active: 2 }, completed: { count: 2, total: 4 } },
+    },
+  ]);
+  await expectOrder(["NoSample", "Fast", "Slow"]);
+  await pending.click();
+  assert.equal(await pending.getAttribute("aria-sort"), "descending");
+  await expectOrder(["Fast", "Slow", "NoSample"]);
+  await pending.click();
+  await expectOrder(["Slow", "Fast", "NoSample"]);
+
+  await average.click();
+  assert.equal(await average.getAttribute("aria-sort"), "descending");
+  await expectOrder(["Slow", "Fast", "NoSample"]);
+  await send([
+    {
+      name: "Fast",
+      value: { pending: { active: 1 }, completed: { count: 2, total: 6 } },
+    },
+  ]);
+  await expectOrder(["Fast", "Slow", "NoSample"]);
+});
 
 test("相对时间在页面重新渲染时保留快照，在刷新后重新计算", async (t) => {
   const { page } = await fixture(t);

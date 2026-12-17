@@ -103,7 +103,7 @@ public class BuiltinJt808DashboardSessionController {
         final long total = filtered ? manager.count(filter) : manager.count();
         final int page = dto.getPageNumber();
         final int size = dto.getPageSize();
-        final long offset = (page - 1L) * size;
+        final long offset = dto.getOffset();
         if (offset >= total) {
             return PageableVo.of(total, List.of());
         }

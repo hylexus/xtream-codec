@@ -1,7 +1,14 @@
 import type { TFunction } from "i18next";
 
 import { useTranslation } from "react-i18next";
-import { Button, Chip, Popover, Tooltip, useLocale } from "@heroui/react";
+import {
+  Button,
+  Chip,
+  Popover,
+  type SortDescriptor,
+  Tooltip,
+  useLocale,
+} from "@heroui/react";
 import { Braces, RefreshCw } from "lucide-react";
 import { Key, useState } from "react";
 
@@ -21,7 +28,12 @@ const columns: DataTableColumn<Subscriber>[] = [
   { key: "id", label: "subscriber.id", isRowHeader: true, width: "16.5rem" },
   { key: "interestedEvents", label: "subscriber.events", width: "15rem" },
   { key: "metadata", label: "common.metadata" },
-  { key: "createdAt", label: "common.createdAt", width: "11rem" },
+  {
+    key: "createdAt",
+    label: "common.createdAt",
+    width: "11rem",
+    allowsSorting: true,
+  },
 ];
 
 function SubscriberMetadata({
@@ -132,6 +144,10 @@ export const SubscribePage = () => {
   const { t } = useTranslation();
   const { locale } = useLocale();
   const [pageSize, setPageSize] = useState(10);
+  const [sort, setSort] = useState<SortDescriptor>({
+    column: "createdAt",
+    direction: "descending",
+  });
   const {
     setPage,
     page,
@@ -144,7 +160,7 @@ export const SubscribePage = () => {
   } = usePageList<Subscriber>(
     "event-publisher/subscribers",
     pageSize,
-    undefined,
+    sort.direction === "ascending" ? { sortDirection: "asc" } : undefined,
     { dedupingInterval: 0 },
   );
   const items = tableData?.data ?? [];
@@ -193,6 +209,7 @@ export const SubscribePage = () => {
         renderCell={(item, columnKey) =>
           renderSubscriberCell(item, columnKey, t, locale)
         }
+        sortDescriptor={sort}
         tableRootProps={{
           variant: "primary",
           className: "[&_[data-slot=table-cell]]:py-1.5",
@@ -200,6 +217,10 @@ export const SubscribePage = () => {
         total={tableData?.total}
         onPageChange={setPage}
         onPageSizeChange={setPageSize}
+        onSortChange={(nextSort) => {
+          setSort(nextSort);
+          setPage(1);
+        }}
       />
     </PageSection>
   );

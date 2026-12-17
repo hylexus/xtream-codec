@@ -33,21 +33,27 @@ class PageableDtoTest {
     void testGetOffsetFirstPage() {
         PageableDto dto = new PageableDto();
         // (1 - 1) * 10 = 0
-        assertEquals(0, dto.getOffset());
+        assertEquals(0L, dto.getOffset());
     }
 
     @Test
     void testGetOffsetSecondPage() {
         PageableDto dto = new PageableDto().setPageNumber(2).setPageSize(20);
         // (2 - 1) * 20 = 20
-        assertEquals(20, dto.getOffset());
+        assertEquals(20L, dto.getOffset());
     }
 
     @Test
     void testGetOffsetLargePage() {
         PageableDto dto = new PageableDto().setPageNumber(5).setPageSize(50);
         // (5 - 1) * 50 = 200
-        assertEquals(200, dto.getOffset());
+        assertEquals(200L, dto.getOffset());
+    }
+
+    @Test
+    void testGetOffsetAtMaxPageNumberAndSize() {
+        final var dto = new PageableDto().setPageNumber(Integer.MAX_VALUE).setPageSize(200);
+        assertEquals(429_496_729_200L, dto.getOffset());
     }
 
     @Test

@@ -1,5 +1,12 @@
 import { useTranslation } from "react-i18next";
-import { Button, Chip, Drawer, Table, useLocale } from "@heroui/react";
+import {
+  Button,
+  Chip,
+  Drawer,
+  type SortDescriptor,
+  Table,
+  useLocale,
+} from "@heroui/react";
 import { fetchEventSource } from "@microsoft/fetch-event-source";
 import clsx from "clsx";
 import {
@@ -9,7 +16,7 @@ import {
   Clock3,
   Timer,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { JsonPreview } from "@/components/json-preview.tsx";
 import { PageSection } from "@/components/page-header.tsx";
@@ -59,21 +66,25 @@ const metricColumns = [
     label: "scheduler.active",
     icon: Activity,
     tone: activeTone,
+    allowsSorting: false,
   },
   {
     label: "scheduler.pending",
     icon: Clock3,
     tone: pendingTone,
+    allowsSorting: true,
   },
   {
     label: "scheduler.completed",
     icon: CircleCheck,
     tone: completedTone,
+    allowsSorting: false,
   },
   {
     label: "scheduler.averageDuration",
     icon: Timer,
     tone: "bg-surface-secondary text-muted",
+    allowsSorting: true,
   },
 ];
 
@@ -92,15 +103,12 @@ function formatDuration(locale: string, seconds: number | undefined) {
   return `${formatNumber(locale, seconds * 1_000_000, durationOptions)} µs`;
 }
 
-function averageDuration(
-  locale: string,
-  completed: CompletedMetrics | undefined,
-) {
+function averageDuration(completed: CompletedMetrics | undefined) {
   const { count, total } = completed ?? {};
 
   return count != null && count > 0 && total != null
-    ? formatDuration(locale, total / count)
-    : "—";
+    ? total / count
+    : undefined;
 }
 
 function SchedulerDetails({ scheduler }: { scheduler: Scheduler }) {
@@ -230,7 +238,34 @@ export const ThreadsPage = () => {
   const [samples, setSamples] = useState(new Map<string, SchedulerSample>());
   const [selected, setSelected] = useState<string | null>(null);
   const [streamStatus, setStreamStatus] = useState<StreamStatus>("connecting");
-  const rows = [...samples.values()];
+  const [sort, setSort] = useState<SortDescriptor>();
+  const rows = useMemo(() => {
+    const nextRows = [...samples.values()];
+
+    if (!sort) return nextRows;
+
+    const descending = sort.direction === "descending";
+    const missing = descending ? -Infinity : Infinity;
+    const sortValue = ({ value: scheduler }: SchedulerSample) => {
+      const metric =
+        sort.column === "scheduler.pending"
+          ? scheduler.value?.pending?.active
+          : averageDuration(scheduler.value?.completed);
+
+      return metric != null && metric >= 0 && Number.isFinite(metric)
+        ? metric
+        : missing;
+    };
+
+    return nextRows.sort((left, right) => {
+      const leftMetric = sortValue(left);
+      const rightMetric = sortValue(right);
+
+      if (leftMetric === rightMetric) return 0;
+
+      return descending ? rightMetric - leftMetric : leftMetric - rightMetric;
+    });
+  }, [samples, sort]);
   const latestTime = rows.reduce(
     (latest, { time }) => (time > latest ? time : latest),
     "",
@@ -346,25 +381,58 @@ export const ThreadsPage = () => {
             <Table.Content
               aria-label={t("scheduler.taskOverview")}
               className="min-w-[41rem]"
+              sortDescriptor={sort}
+              onSortChange={(nextSort) => {
+                setSort(
+                  nextSort.column === sort?.column
+                    ? nextSort
+                    : { ...nextSort, direction: "descending" },
+                );
+              }}
             >
               <Table.Header className="sticky top-0 z-10">
                 <Table.Column isRowHeader>{t("common.scheduler")}</Table.Column>
-                {metricColumns.map(({ label, icon: Icon, tone }) => (
-                  <Table.Column key={label} className="text-right">
-                    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                      <span
-                        aria-hidden="true"
-                        className={clsx(
-                          "grid size-5 place-items-center rounded-md",
-                          tone,
-                        )}
-                      >
-                        <Icon className="size-3" />
+                {metricColumns.map(
+                  ({ label, icon: Icon, tone, allowsSorting }) => {
+                    const content = (
+                      <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                        <span
+                          aria-hidden="true"
+                          className={clsx(
+                            "grid size-5 place-items-center rounded-md",
+                            tone,
+                          )}
+                        >
+                          <Icon className="size-3" />
+                        </span>
+                        {t(label)}
                       </span>
-                      {t(label)}
-                    </span>
-                  </Table.Column>
-                ))}
+                    );
+
+                    return (
+                      <Table.Column
+                        key={label}
+                        allowsSorting={allowsSorting}
+                        className="text-right"
+                        id={label}
+                      >
+                        {allowsSorting
+                          ? ({ sortDirection }) => (
+                              <Table.SortableColumnHeader
+                                className={clsx(
+                                  "justify-end gap-1.5",
+                                  sortDirection && "text-accent",
+                                )}
+                                sortDirection={sortDirection}
+                              >
+                                {content}
+                              </Table.SortableColumnHeader>
+                            )
+                          : content}
+                      </Table.Column>
+                    );
+                  },
+                )}
               </Table.Header>
               <Table.Body
                 items={rows}
@@ -379,7 +447,10 @@ export const ThreadsPage = () => {
                   const nameKey = schedulerNames.get(name);
                   const displayName = nameKey ? t(nameKey) : name;
                   const { active, pending, completed } = scheduler.value ?? {};
-                  const average = averageDuration(locale, completed);
+                  const average = formatDuration(
+                    locale,
+                    averageDuration(completed),
+                  );
 
                   return (
                     <Table.Row id={name}>

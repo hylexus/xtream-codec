@@ -19,13 +19,17 @@ package io.github.hylexus.xtream.codec.ext.jt808.dashboard.controller;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import io.github.hylexus.xtream.codec.base.web.domain.dto.PageableDto;
 import io.github.hylexus.xtream.codec.base.web.domain.vo.PageableVo;
+import io.github.hylexus.xtream.codec.base.web.exception.XtreamHttpException;
 import io.github.hylexus.xtream.codec.server.reactive.spec.event.XtreamEventPublisher;
+import io.github.hylexus.xtream.codec.server.reactive.spec.event.XtreamEventSubscriberInfo;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -45,10 +49,23 @@ public class BuiltinJt808DashboardPublisherController {
     }
 
     @GetMapping("/subscribers")
-    public PageableVo<EventPublisherInfo> list(@Validated PageableDto dto) {
+    public PageableVo<EventPublisherInfo> list(
+            @Validated PageableDto dto, @RequestParam(defaultValue = "desc") String sortDirection) {
+        final Comparator<Instant> byTime = switch (sortDirection) {
+            case "asc" -> Comparator.naturalOrder();
+            case "desc" -> Comparator.reverseOrder();
+            default -> throw XtreamHttpException.badRequest("Unsupported sortDirection");
+        };
+        final var order = Comparator.comparing(XtreamEventSubscriberInfo::createdAt, Comparator.nullsLast(byTime))
+                .thenComparing(XtreamEventSubscriberInfo::id);
         final int total = this.eventPublisher.subscriberCount();
+        final long offset = dto.getOffset();
+        if (offset >= total) {
+            return PageableVo.of(total, List.of());
+        }
         final List<EventPublisherInfo> list = this.eventPublisher.subscriberView()
-                .skip(dto.getOffset())
+                .sorted(order)
+                .skip(offset)
                 .limit(dto.getPageSize())
                 .map(it -> {
                     final Set<EventDescription> events = it.interestedEvents().stream().map(e -> new EventDescription(e.code(), e.description())).collect(Collectors.toSet());

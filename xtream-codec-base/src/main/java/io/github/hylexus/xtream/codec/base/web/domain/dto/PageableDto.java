@@ -31,8 +31,8 @@ public class PageableDto {
     @Max(value = 200, message = "pageSize must be less than or equal to 200")
     protected Integer pageSize = 10;
 
-    public int getOffset() {
-        return (pageNumber - 1) * pageSize;
+    public long getOffset() {
+        return (this.pageNumber - 1L) * this.pageSize;
     }
 
     public Integer getPageNumber() {

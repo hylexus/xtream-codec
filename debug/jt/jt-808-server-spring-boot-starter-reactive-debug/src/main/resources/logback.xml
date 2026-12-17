@@ -161,7 +161,7 @@
     <!-- <logger name="io.github.hylexus.xtream.codec.common.bean.impl.MapBeanPropertyMetadata" level="debug"/> -->
 
     <root level="info">
-<!--        <appender-ref ref="CONSOLE"/>-->
+        <appender-ref ref="CONSOLE"/>
         <appender-ref ref="DEBUG_ASYNC"/>
         <appender-ref ref="INFO_ASYNC"/>
         <appender-ref ref="WARN_ASYNC"/>
