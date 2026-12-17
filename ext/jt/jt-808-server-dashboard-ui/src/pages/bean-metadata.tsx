@@ -1,6 +1,13 @@
 import { useLocale } from "@heroui/react";
 import { useTranslation } from "react-i18next";
-import { Button, Chip, Input, Label, TextField } from "@heroui/react";
+import {
+  Button,
+  Chip,
+  Input,
+  Label,
+  type SortDescriptor,
+  TextField,
+} from "@heroui/react";
 import { ChevronRight } from "lucide-react";
 import { FC, Key, useCallback, useMemo, useState } from "react";
 
@@ -20,8 +27,16 @@ type BeanMetadata = {
 
 type BeanTableItem = BeanMetadata & { id: string };
 
+const SORT_DIRECTION_STORAGE_KEY =
+  "jt808-dashboard.bean-metadata.sortDirection";
+
 const columns: DataTableColumn<BeanTableItem>[] = [
-  { key: "rawClass", label: "metadata.className", isRowHeader: true },
+  {
+    key: "rawClass",
+    label: "metadata.className",
+    isRowHeader: true,
+    allowsSorting: true,
+  },
   { key: "type", label: "metadata.declarationType", width: "17%" },
   { key: "source", label: "metadata.source", width: "15%" },
   { key: "properties", label: "metadata.attributes", width: "15%" },
@@ -350,12 +365,24 @@ export const BeanMetadataPage = () => {
   const { t } = useTranslation();
   const { locale } = useLocale();
   const [pageSize, setPageSize] = useState(10);
+  const [sortDirection, setSortDirection] = useState<
+    SortDescriptor["direction"]
+  >(() => {
+    try {
+      return window.sessionStorage.getItem(SORT_DIRECTION_STORAGE_KEY) ===
+        "descending"
+        ? "descending"
+        : "ascending";
+    } catch {
+      return "ascending";
+    }
+  });
   const [filterClassName, setFilterClassName] = useState("");
   const [filterVersion, setFilterVersion] = useState("");
   const [filterDataType, setFilterDataType] = useState("");
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
 
-  const extraParams = useMemo(() => {
+  const filters = useMemo(() => {
     const params: Record<string, string> = {};
 
     if (filterClassName) params.className = filterClassName;
@@ -374,7 +401,10 @@ export const BeanMetadataPage = () => {
     isLoading,
     isValidating,
     mutate,
-  } = usePageList<BeanMetadata>("codec/bean-metadata", pageSize, extraParams);
+  } = usePageList<BeanMetadata>("codec/bean-metadata", pageSize, {
+    ...filters,
+    sortDirection: sortDirection === "descending" ? "desc" : "asc",
+  });
 
   const onFilterChange = useCallback(
     (setter: (v: string) => void) => (value: string) => {
@@ -528,7 +558,7 @@ export const BeanMetadataPage = () => {
           label: t(column.label),
         }))}
         emptyMessage={
-          Object.keys(extraParams).length > 0
+          Object.keys(filters).length > 0
             ? t("common.noMatch")
             : t("common.noData")
         }
@@ -552,6 +582,7 @@ export const BeanMetadataPage = () => {
         renderRowDetails={(item) =>
           expandedIds.has(item.id) ? <BeanDetail item={item} /> : null
         }
+        sortDescriptor={{ column: "rawClass", direction: sortDirection }}
         tableRootProps={{
           variant: "primary",
           className: "[&_[data-slot=table-cell]]:py-1.5",
@@ -562,6 +593,20 @@ export const BeanMetadataPage = () => {
           setPage(nextPage);
         }}
         onPageSizeChange={setPageSize}
+        onSortChange={({ direction }) => {
+          setSortDirection(direction);
+          setExpandedIds(new Set());
+          setPage(1);
+
+          try {
+            window.sessionStorage.setItem(
+              SORT_DIRECTION_STORAGE_KEY,
+              direction,
+            );
+          } catch {
+            // 会话存储不可用时仍可在当前页面排序。
+          }
+        }}
       />
     </PageSection>
   );

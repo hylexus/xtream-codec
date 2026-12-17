@@ -24,6 +24,34 @@ type CodecMetadata = {
   isBuiltin: boolean;
 };
 
+const SORT_STORAGE_KEY = "jt808-dashboard.codec-metadata.sort";
+
+const DEFAULT_SORT: SortDescriptor = {
+  column: "key",
+  direction: "ascending",
+};
+
+function readSort(): SortDescriptor {
+  try {
+    const saved = window.sessionStorage.getItem(SORT_STORAGE_KEY);
+
+    if (saved) {
+      const { column, direction } = JSON.parse(saved);
+
+      if (
+        (column === "key" || column === "rawClassName") &&
+        (direction === "ascending" || direction === "descending")
+      ) {
+        return { column, direction };
+      }
+    }
+  } catch {
+    // 会话存储不可用或内容无效时使用默认顺序。
+  }
+
+  return DEFAULT_SORT;
+}
+
 const columns: DataTableColumn<CodecMetadata>[] = [
   { key: "key", label: "metadata.key", isRowHeader: true, allowsSorting: true },
   {
@@ -120,7 +148,7 @@ const CodecDetail: FC<{ item: CodecMetadata }> = ({ item }) => {
 export const CodecMetadataPage = () => {
   const { t } = useTranslation();
   const [pageSize, setPageSize] = useState(10);
-  const [sort, setSort] = useState<SortDescriptor>();
+  const [sort, setSort] = useState(readSort);
   const [filterKey, setFilterKey] = useState("");
   const [filterClassName, setFilterClassName] = useState("");
   const [filterCharset, setFilterCharset] = useState("");
@@ -162,10 +190,8 @@ export const CodecMetadataPage = () => {
     mutate,
   } = usePageList<CodecMetadata>("codec/codec-metadata", pageSize, {
     ...filters,
-    ...(sort && {
-      sortBy: String(sort.column),
-      sortDirection: sort.direction === "ascending" ? "asc" : "desc",
-    }),
+    sortBy: String(sort.column),
+    sortDirection: sort.direction === "ascending" ? "asc" : "desc",
   });
 
   const onFilterChange = useCallback(
@@ -401,6 +427,15 @@ export const CodecMetadataPage = () => {
           setSort(nextSort);
           setExpandedKeys(new Set());
           setPage(1);
+
+          try {
+            window.sessionStorage.setItem(
+              SORT_STORAGE_KEY,
+              JSON.stringify(nextSort),
+            );
+          } catch {
+            // 会话存储不可用时仍可在当前页面排序。
+          }
         }}
       />
     </PageSection>

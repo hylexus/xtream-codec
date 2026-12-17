@@ -7,6 +7,7 @@ import { ListPageFooter } from "@/components/list-page-footer.tsx";
 import { ListCard } from "@/components/ui/list-card.tsx";
 import { ListRequestError } from "@/components/ui/list-request-error.tsx";
 import { LoadingPanel } from "@/components/ui/loading-panel.tsx";
+import { SortableColumnHeader } from "@/components/ui/sortable-column-header.tsx";
 
 export type DataTableColumn<T> = {
   key: keyof T | string;
@@ -136,14 +137,9 @@ export function DataTable<T extends { id?: string }>({
                   >
                     {column.allowsSorting
                       ? ({ sortDirection }) => (
-                          <Table.SortableColumnHeader
-                            className={
-                              sortDirection ? "text-accent" : undefined
-                            }
-                            sortDirection={sortDirection}
-                          >
+                          <SortableColumnHeader sortDirection={sortDirection}>
                             {column.label}
-                          </Table.SortableColumnHeader>
+                          </SortableColumnHeader>
                         )
                       : column.label}
                   </Table.Column>

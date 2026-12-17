@@ -333,7 +333,7 @@ test("事件订阅默认按创建时间降序，切换方向后回到首页，�
   await click(page.getByRole("button", { name: "刷新订阅列表" }), second);
 });
 
-test("编解码器按键和实现类切换排序，保留筛选并从第一页开始", async (t) => {
+test("编解码器表头显示可排序状态，切换排序保留筛选，浏览器刷新保留排序", async (t) => {
   const { page } = await fixture(t);
   const endpoint = "/codec/codec-metadata";
   const rows = Array.from({ length: 11 }, (_, index) => ({
@@ -344,12 +344,21 @@ test("编解码器按键和实现类切换排序，保留筛选并从第一页�
     endian: "NONE",
   }));
   await mockPagedList(page, endpoint, rows);
-  await page.goto(new URL("codec-metadata", base).href);
+  const first = { pageNumber: "1", pageSize: "10" };
+  const defaultSort = { sortBy: "key", sortDirection: "asc" };
+  await waitForQuery(
+    page,
+    () => page.goto(new URL("codec-metadata", base).href),
+    { ...first, ...defaultSort },
+    endpoint,
+  );
 
   const key = page.getByRole("columnheader", { name: "键" });
   const implementation = page.getByRole("columnheader", { name: "实现类" });
+  const source = page.getByRole("columnheader", { name: "来源" });
+  const sortIcon = '[data-slot="table-sortable-column-indicator"]';
   const nextPage = page.getByRole("button", { name: "第 2 页" });
-  const query = { pageNumber: "1", pageSize: "10", key: "test-codec" };
+  const query = { ...first, key: "test-codec" };
   const click = (target, expected) =>
     waitForQuery(
       page,
@@ -357,27 +366,90 @@ test("编解码器按键和实现类切换排序，保留筛选并从第一页�
       { ...query, ...expected },
       endpoint,
     );
-  assert.equal(await key.getAttribute("aria-sort"), "none");
+  assert.equal(await key.getAttribute("aria-sort"), "ascending");
+  assert.equal(
+    await key.locator(sortIcon).getAttribute("data-direction"),
+    "ascending",
+  );
+  assert.equal(await implementation.getAttribute("aria-sort"), "none");
+  await implementation.locator(sortIcon).waitFor();
+  assert.equal(
+    await implementation.locator(sortIcon).getAttribute("data-direction"),
+    null,
+  );
+  assert.equal(await source.locator(sortIcon).count(), 0);
   await waitForQuery(
     page,
     () => page.getByPlaceholder("输入 key").fill("test-codec"),
+    { ...query, ...defaultSort },
+    endpoint,
+  );
+  await click(nextPage, { ...defaultSort, pageNumber: "2" });
+  await click(key, { sortBy: "key", sortDirection: "desc" });
+  assert.equal(await key.getAttribute("aria-sort"), "descending");
+  await click(implementation, { sortBy: "rawClassName", sortDirection: "asc" });
+  const implementationSort = { sortBy: "rawClassName", sortDirection: "desc" };
+  await click(implementation, implementationSort);
+  assert.equal(await implementation.getAttribute("aria-sort"), "descending");
+  await click(nextPage, { ...implementationSort, pageNumber: "2" });
+  await waitForQuery(
+    page,
+    () => page.reload(),
+    { ...first, ...implementationSort },
+    endpoint,
+  );
+  assert.equal(await implementation.getAttribute("aria-sort"), "descending");
+  assert.equal(await key.getAttribute("aria-sort"), "none");
+});
+
+test("类元数据按类名排序，切换方向保留筛选并在刷新后恢复", async (t) => {
+  const { page } = await fixture(t);
+  const endpoint = "/codec/bean-metadata";
+  const rows = Array.from({ length: 11 }, (_, index) => ({
+    rawClass: `test.Class${index}`,
+    type: "CLASS",
+    constructor: "",
+    properties: [],
+  }));
+  await mockPagedList(page, endpoint, rows);
+  const first = { pageNumber: "1", pageSize: "10" };
+  await waitForQuery(
+    page,
+    () => page.goto(new URL("bean-metadata", base).href),
+    { ...first, sortDirection: "asc" },
+    endpoint,
+  );
+
+  const header = page.getByRole("columnheader", { name: "类名" });
+  const nextPage = page.getByRole("button", { name: "第 2 页" });
+  const query = { ...first, className: "Class", sortDirection: "asc" };
+  assert.equal(await header.getAttribute("aria-sort"), "ascending");
+  await waitForQuery(
+    page,
+    () => page.getByPlaceholder("输入类名").fill("Class"),
     query,
     endpoint,
   );
-  await click(nextPage, { pageNumber: "2" });
-  await click(key, { sortBy: "key", sortDirection: "asc" });
-  assert.equal(await key.getAttribute("aria-sort"), "ascending");
-  await click(implementation, { sortBy: "rawClassName", sortDirection: "asc" });
-  await click(implementation, {
-    sortBy: "rawClassName",
-    sortDirection: "desc",
-  });
-  assert.equal(await implementation.getAttribute("aria-sort"), "descending");
-  await click(nextPage, {
-    pageNumber: "2",
-    sortBy: "rawClassName",
-    sortDirection: "desc",
-  });
+  await waitForQuery(
+    page,
+    () => nextPage.click(),
+    { ...query, pageNumber: "2" },
+    endpoint,
+  );
+  await waitForQuery(
+    page,
+    () => header.click(),
+    { ...query, sortDirection: "desc" },
+    endpoint,
+  );
+  assert.equal(await header.getAttribute("aria-sort"), "descending");
+  await waitForQuery(
+    page,
+    () => page.reload(),
+    { ...first, sortDirection: "desc" },
+    endpoint,
+  );
+  assert.equal(await header.getAttribute("aria-sort"), "descending");
 });
 
 test("调度器按原始指标排序并用最新采样更新，缺失值始终放在末尾", async (t) => {
@@ -415,6 +487,9 @@ test("调度器按原始指标排序并用最新采样更新，缺失值始终�
     },
   ]);
   await expectOrder(["NoSample", "Fast", "Slow"]);
+  await pending
+    .locator('[data-slot="table-sortable-column-indicator"]')
+    .waitFor();
   await pending.click();
   assert.equal(await pending.getAttribute("aria-sort"), "descending");
   await expectOrder(["Fast", "Slow", "NoSample"]);

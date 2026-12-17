@@ -22,6 +22,7 @@ import { JsonPreview } from "@/components/json-preview.tsx";
 import { PageSection } from "@/components/page-header.tsx";
 import { dashboardMetricSuccess } from "@/components/ui/dashboard-typography.tsx";
 import { ListCard } from "@/components/ui/list-card.tsx";
+import { SortableColumnHeader } from "@/components/ui/sortable-column-header.tsx";
 import { formatNumber, formatServerTime } from "@/i18n/format.ts";
 
 type CompletedMetrics = { count?: number; total?: number; max?: number };
@@ -418,15 +419,11 @@ export const ThreadsPage = () => {
                       >
                         {allowsSorting
                           ? ({ sortDirection }) => (
-                              <Table.SortableColumnHeader
-                                className={clsx(
-                                  "justify-end gap-1.5",
-                                  sortDirection && "text-accent",
-                                )}
+                              <SortableColumnHeader
                                 sortDirection={sortDirection}
                               >
                                 {content}
-                              </Table.SortableColumnHeader>
+                              </SortableColumnHeader>
                             )
                           : content}
                       </Table.Column>

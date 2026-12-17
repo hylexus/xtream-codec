@@ -17,12 +17,14 @@
 package io.github.hylexus.xtream.codec.ext.jt808.dashboard.controller;
 
 import io.github.hylexus.xtream.codec.base.web.domain.dto.PageableDto;
+import io.github.hylexus.xtream.codec.common.bean.BeanDescriptor;
 import io.github.hylexus.xtream.codec.core.BeanMetadataRegistry;
 import io.github.hylexus.xtream.codec.core.FieldCodecRegistry;
 import io.github.hylexus.xtream.codec.core.FieldCodecRegistry.CodecDescriptor;
 import io.github.hylexus.xtream.codec.core.annotation.NumberEndian;
 import io.github.hylexus.xtream.codec.core.annotation.NumberSignedness;
 import io.github.hylexus.xtream.codec.ext.jt808.dashboard.controller.BuiltinJt808DashboardPublisherController.EventPublisherInfo;
+import io.github.hylexus.xtream.codec.ext.jt808.dashboard.domain.dto.BeanMetadataDto;
 import io.github.hylexus.xtream.codec.ext.jt808.dashboard.domain.dto.CodecMetadataDto;
 import io.github.hylexus.xtream.codec.ext.jt808.dashboard.service.Jt808DashboardCodecService;
 import io.github.hylexus.xtream.codec.server.reactive.spec.event.XtreamEventPublisher;
@@ -95,6 +97,36 @@ class DashboardListSortingTest {
                 .jsonPath("$.total").isEqualTo(4)
                 .jsonPath("$.data[0].key").isEqualTo("b")
                 .jsonPath("$.data[1].key").isEqualTo("c");
+    }
+
+    @Test
+    void beansSortFilteredResultsByDisplayedClassNameBeforePaging() {
+        final var metadata = mock(BeanMetadataRegistry.class);
+        final var controller = new BuiltinJt808DashboardCodecController(mock(Jt808DashboardCodecService.class), metadata);
+        when(metadata.beanDescriptors()).thenAnswer(ignored -> Stream.of(
+                bean("aaa.match.Zulu"),
+                bean("zzz.match.Alpha"),
+                bean("aaa.match.Beta"),
+                bean("bbb.match.Alpha"),
+                bean("ccc.other.Gamma")));
+
+        final var query = new BeanMetadataDto().setClassName("match");
+        assertEquals(List.of("aaa.match.Zulu", "zzz.match.Alpha", "aaa.match.Beta", "bbb.match.Alpha"),
+                controller.beanMetadata(query).getData().stream().map(BeanDescriptor::rawClass).toList());
+        query.setSortDirection("asc");
+        assertEquals(List.of("bbb.match.Alpha", "zzz.match.Alpha", "aaa.match.Beta", "aaa.match.Zulu"),
+                controller.beanMetadata(query).getData().stream().map(BeanDescriptor::rawClass).toList());
+
+        WebTestClient.bindToController(controller).build()
+                .get().uri("/dashboard-api/jt808/v1/codec/bean-metadata?className=match&sortDirection=desc&pageSize=2&pageNumber=2")
+                .exchange().expectStatus().isOk().expectBody()
+                .jsonPath("$.total").isEqualTo(4)
+                .jsonPath("$.data[0].rawClass").isEqualTo("bbb.match.Alpha")
+                .jsonPath("$.data[1].rawClass").isEqualTo("zzz.match.Alpha");
+    }
+
+    private static BeanDescriptor bean(String rawClass) {
+        return new BeanDescriptor(rawClass, BeanDescriptor.BeanType.CLASS, "", List.of());
     }
 
     private static CodecDescriptor codec(String key, String implementation, boolean builtin) {

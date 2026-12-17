@@ -124,14 +124,19 @@ public class BuiltinJt808DashboardCodecController {
 
     @GetMapping("/bean-metadata")
     public PageableVo<BeanDescriptor> beanMetadata(@Validated BeanMetadataDto dto) {
+        final Comparator<BeanDescriptor> byClassName = Comparator.comparing(it -> StringUtils.unqualify(it.rawClass()));
+        final Comparator<BeanDescriptor> order = switch (dto.getSortDirection()) {
+            case null -> null;
+            case "asc" -> byClassName.thenComparing(BeanDescriptor::rawClass);
+            case "desc" -> byClassName.reversed().thenComparing(BeanDescriptor::rawClass);
+            default -> throw XtreamHttpException.badRequest("Unsupported sortDirection");
+        };
         final Predicate<BeanDescriptor> filter = createBeanFilter(dto);
-        final long total = this.beanMetadataRegistry.beanDescriptors().filter(filter).count();
-        if (total <= 0) {
-            return PageableVo.empty();
-        }
-        final List<BeanDescriptor> data = this.beanMetadataRegistry.beanDescriptors()
-                .filter(filter)
-                .skip((dto.getOffset()))
+        final var matches = this.beanMetadataRegistry.beanDescriptors().filter(filter);
+        final List<BeanDescriptor> ordered = (order == null ? matches : matches.sorted(order)).toList();
+        final int total = ordered.size();
+        final List<BeanDescriptor> data = ordered.stream()
+                .skip(dto.getOffset())
                 .limit(dto.getPageSize())
                 .toList();
         return PageableVo.of(total, data);
