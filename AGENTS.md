@@ -6,7 +6,7 @@
 - **JDK**: 21 (`defaultJavaVersion` in `gradle.properties`), managed by `mise.toml` as `temurin-21`
 - **Node.js**: managed by `mise.toml` on the 22.x line. The docs site requires `>=22.22.1` in `docs/package.json`.
 - **pnpm**: 9.12.1 or newer for the docs module
-- **Gradle**: 9.9.3 through `./gradlew`
+- **Gradle**: 9.9.4 through `./gradlew`
 - **Build scripts**: Kotlin DSL
 - **OpenSpec schema**: `spec-driven`, configured in `openspec/config.yaml`
 
