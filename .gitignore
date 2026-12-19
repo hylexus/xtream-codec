@@ -1,3 +1,5 @@
+mise.local.toml
+
 .gradle
 build/
 !gradle/wrapper/gradle-wrapper.jar
