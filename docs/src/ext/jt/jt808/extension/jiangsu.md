@@ -13,11 +13,11 @@ tag:
 
 ## 附件上传时序
 
-终端完成 JT/T 808 鉴权后，从带报警附加项的位置上报开始触发附件上传。
+终端完成 JT/T 808 鉴权后，通过带报警附加项的位置上报触发附件上传。图中按顺序展示定位应答 `0x8001` 和附件上传指令 `0x9208`，带存储示例中两者独立发送，实际接收顺序可能不同。
 
 ![苏标附件上传时序图](/img/ext/jt/jt808/extension/su-biao-attachment-flow.svg)
 
-`0x9212` 的结果为 `0x00` 时，终端可以继续上传下一份附件。结果为 `0x01` 时，终端按应答中的偏移量和长度补传文件片段。下方示例的 `0x9212` 固定返回 `0x00`。
+`0x9212` 的结果为 `0x00` 时，终端可以继续上传下一份附件。结果为 `0x01` 时，终端按应答中的偏移量和长度补传文件片段。下方示例在文件完整保存后回复 `0x00`。缺片或写入失败时跳过成功应答，示例未实现补传请求。
 
 ::: details Mermaid 源码
 
@@ -117,107 +117,24 @@ jt808-server:
 
 ## 附件消息处理示例
 
-码流消息`0x30316364`(注意 <span style="color:red;">不是</span> **JT/T 1078** 协议中的码流，而是苏标扩展的附件文件码流) 已经被模拟成了一个普通的 **JT/T 808** 消息。可以直接使用注解处理器处理。
+苏标扩展码流 `0x30316364` 可通过 `@Jt808RequestHandlerMapping` 处理。两版独立附件示例都在服务层用 `Cache<Key, Upload>` 按终端号和文件名跟踪上传。
 
-示例代码如下：
+| 报文 | 服务方法 | 处理 |
+| --- | --- | --- |
+| `0x1210` | `register` | 登记附件清单，每个文件单独计时 |
+| `0x1211` | `start` | 核对声明大小，创建本地 `.part` 文件 |
+| `0x30316364` | `write` | 按偏移写入，记录已成功写入的范围 |
+| `0x1212` | `finish` | 确认分片完整后保留本地成品，移除上传状态 |
 
-```java
-@Component
-@Jt808RequestHandler
-public class AttachmentFileHandler {
-    private static final Logger log = LoggerFactory.getLogger(AttachmentFileHandler.class);
-    // <terminalId, <fileName, AttachmentItem>>
-    // 只是个示例而已 看你需求自己改造
-    private final Cache<String, Map<String, BuiltinMessage1210.AttachmentItem>> attachmentItemCache = Caffeine.newBuilder()
-            .expireAfterWrite(Duration.ofMinutes(5))
-            .build();
+非阻塞版把本地文件操作交给 `boundedElastic`，同一文件按顺序执行这些操作。可以在 `demo-app.attachment-server.temporary-path` 对应目录查看文件，并从完成日志找到原文件名与成品路径。
 
-    private final AttachmentFileService attachmentFileService;
+两版示例源码可以从 GitHub 或 Gitee 浏览。
 
-    public AttachmentFileHandler(AttachmentFileService attachmentFileService) {
-        this.attachmentFileService = attachmentFileService;
-    }
+| 版本 | GitHub | Gitee |
+| --- | --- | --- |
+| 阻塞版 | [完整示例](https://github.com/hylexus/xtream-codec/tree/main/quick-start/jt/jt-808-attachment-server-quick-start-blocking) · [处理器](https://github.com/hylexus/xtream-codec/blob/main/quick-start/jt/jt-808-attachment-server-quick-start-blocking/src/main/java/io/github/hylexus/xtream/quickstart/ext/jt808/attachment/blocking/handler/AttachmentFileHandlerBlocking.java) · [文件服务](https://github.com/hylexus/xtream-codec/blob/main/quick-start/jt/jt-808-attachment-server-quick-start-blocking/src/main/java/io/github/hylexus/xtream/quickstart/ext/jt808/attachment/blocking/service/AttachmentFileServiceBlocking.java) | [完整示例](https://gitee.com/hylexus/xtream-codec/tree/main/quick-start/jt/jt-808-attachment-server-quick-start-blocking) · [处理器](https://gitee.com/hylexus/xtream-codec/blob/main/quick-start/jt/jt-808-attachment-server-quick-start-blocking/src/main/java/io/github/hylexus/xtream/quickstart/ext/jt808/attachment/blocking/handler/AttachmentFileHandlerBlocking.java) · [文件服务](https://gitee.com/hylexus/xtream-codec/blob/main/quick-start/jt/jt-808-attachment-server-quick-start-blocking/src/main/java/io/github/hylexus/xtream/quickstart/ext/jt808/attachment/blocking/service/AttachmentFileServiceBlocking.java) |
+| 非阻塞版 | [完整示例](https://github.com/hylexus/xtream-codec/tree/main/quick-start/jt/jt-808-attachment-server-quick-start-nonblocking) · [处理器](https://github.com/hylexus/xtream-codec/blob/main/quick-start/jt/jt-808-attachment-server-quick-start-nonblocking/src/main/java/io/github/hylexus/xtream/quickstart/ext/jt808/attachment/nonblocking/handler/AttachmentFileHandlerNonBlocking.java) · [文件服务](https://github.com/hylexus/xtream-codec/blob/main/quick-start/jt/jt-808-attachment-server-quick-start-nonblocking/src/main/java/io/github/hylexus/xtream/quickstart/ext/jt808/attachment/nonblocking/service/AttachmentFileServiceNonblocking.java) | [完整示例](https://gitee.com/hylexus/xtream-codec/tree/main/quick-start/jt/jt-808-attachment-server-quick-start-nonblocking) · [处理器](https://gitee.com/hylexus/xtream-codec/blob/main/quick-start/jt/jt-808-attachment-server-quick-start-nonblocking/src/main/java/io/github/hylexus/xtream/quickstart/ext/jt808/attachment/nonblocking/handler/AttachmentFileHandlerNonBlocking.java) · [文件服务](https://gitee.com/hylexus/xtream-codec/blob/main/quick-start/jt/jt-808-attachment-server-quick-start-nonblocking/src/main/java/io/github/hylexus/xtream/quickstart/ext/jt808/attachment/nonblocking/service/AttachmentFileServiceNonblocking.java) |
 
-    @Jt808RequestHandlerMapping(messageIds = 0x1210)
-    @Jt808ResponseBody(messageId = 0x8001)
-    public Mono<ServerCommonReplyMessage> processMsg0x1210(Jt808Request request, Jt808Session session, @Jt808RequestBody BuiltinMessage1210 body) {
-        log.info("0x1210 ==> {}", body);
-        if (request.serverType() == Jt808ServerType.INSTRUCTION_SERVER) {
-            log.error("{}", "0x1210 不应该由指令服务器对应的端口处理");
-        }
-        final Map<String, BuiltinMessage1210.AttachmentItem> itemMap = this.attachmentItemCache.get(session.terminalId(), key -> new HashMap<>());
-        for (final BuiltinMessage1210.AttachmentItem item : body.getAttachmentItemList()) {
-            item.setGroup(body);
-            itemMap.put(item.getFileName().trim(), item);
-        }
-        return Mono.just(ServerCommonReplyMessage.success(request.header().flowId(), request.header().messageId()));
-    }
+下面是非阻塞版处理器。
 
-    @Jt808RequestHandlerMapping(messageIds = 0x1211)
-    @Jt808ResponseBody(messageId = 0x8001)
-    public Mono<ServerCommonReplyMessage> processMsg0x1211(Jt808Request request, @Jt808RequestBody BuiltinMessage1211 body) {
-        log.info("0x1211 ==> {}", body);
-        if (request.serverType() == Jt808ServerType.INSTRUCTION_SERVER) {
-            log.error("{}", "0x1211 不应该由指令服务器对应的端口处理");
-        }
-        return Mono.just(ServerCommonReplyMessage.success(request.header().flowId(), request.header().messageId()));
-    }
-
-    @Jt808RequestHandlerMapping(messageIds = 0x1212)
-    @Jt808ResponseBody(messageId = 0x9212)
-    public Mono<BuiltinMessage9212> processMsg0x1212(Jt808Request request, @Jt808RequestBody BuiltinMessage1212 body) {
-        log.info("0x1212 ==> {}", body);
-        if (request.serverType() == Jt808ServerType.INSTRUCTION_SERVER) {
-            log.error("{}", "0x1212 不应该由指令服务器对应的端口处理");
-        }
-        final BuiltinMessage9212 responseMessageBody = new BuiltinMessage9212();
-        responseMessageBody.setFileNameLength(body.getFileNameLength());
-        responseMessageBody.setFileName(body.getFileName());
-        responseMessageBody.setFileType(body.getFileType());
-        // 0x00：完成
-        // 0x01：需要补传
-        responseMessageBody.setUploadResult((short) 0x00);
-        responseMessageBody.setPackageCountToReTransmit((short) 0);
-        responseMessageBody.setRetransmitItemList(Collections.emptyList());
-
-        return Mono.just(responseMessageBody);
-    }
-
-    /**
-     * 这里对应的是苏标附件上传的码流 0x30316364
-     */
-    @Jt808RequestHandlerMapping(messageIds = 0x30316364, desc = "苏标扩展码流")
-    public Mono<Void> processMsg30316364(Jt808Request request, @Jt808RequestBody BuiltinMessage30316364 body, @Nullable Jt808Session session) {
-        if (session == null) {
-            log.warn("session == null, 附件上传之前没有没有发送 0x1210,0x1211 消息???");
-            return Mono.empty();
-        }
-
-        log.info("0x30316364 ==> {} -- {} -- {}", body.getFileName().trim(), body.getDataOffset(), body.getDataLength());
-
-        final Map<String, BuiltinMessage1210.AttachmentItem> itemMap = attachmentItemCache.getIfPresent(session.terminalId());
-        if (itemMap == null) {
-            return Mono.empty();
-        }
-
-        final BuiltinMessage1210.AttachmentItem item = itemMap.get(body.getFileName().trim());
-        if (item == null) {
-            log.error("收到未知附件上传消息: {}", body);
-            return Mono.empty();
-        }
-
-        // 这里的示例都是随便瞎写的 存储到本地磁盘了
-        // 实际场景中看你自己需求  比如存储到 OSS、AWS、Minio……
-        return this.attachmentFileService.writeDataFragmentAsync(session, body, item.getGroup())
-                .flatMap(dataSize -> {
-                    // ...
-                    return Mono.empty();
-                });
-    }
-}
-```
-
-源代码参考下面链接：
-
-- [Github - AttachmentFileHandler](https://github.com/hylexus/xtream-codec/blob/main/debug/jt/jt-808-server-spring-boot-starter-reactive-debug/src/main/java/io/github/hylexus/xtream/debug/ext/jt808/handler/AttachmentFileHandler.java)
-- [Gitee - AttachmentFileHandler](https://gitee.com/hylexus/xtream-codec/blob/main/debug/jt/jt-808-server-spring-boot-starter-reactive-debug/src/main/java/io/github/hylexus/xtream/debug/ext/jt808/handler/AttachmentFileHandler.java)
+@[code java](@project/quick-start/jt/jt-808-attachment-server-quick-start-nonblocking/src/main/java/io/github/hylexus/xtream/quickstart/ext/jt808/attachment/nonblocking/handler/AttachmentFileHandlerNonBlocking.java)

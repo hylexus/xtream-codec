@@ -16,8 +16,7 @@
 
 package io.github.hylexus.xtream.quickstart.ext.jt808.attachment.nonblocking.handler;
 
-import com.github.benmanes.caffeine.cache.Cache;
-import com.github.benmanes.caffeine.cache.Caffeine;
+import io.github.hylexus.xtream.codec.base.annotation.ReferencedByDocs;
 import io.github.hylexus.xtream.codec.ext.jt808.builtin.messages.ext.*;
 import io.github.hylexus.xtream.codec.ext.jt808.builtin.messages.response.ServerCommonReplyMessage;
 import io.github.hylexus.xtream.codec.ext.jt808.extensions.handler.Jt808RequestBody;
@@ -29,18 +28,13 @@ import io.github.hylexus.xtream.codec.ext.jt808.spec.Jt808RequestEntity;
 import io.github.hylexus.xtream.codec.ext.jt808.spec.Jt808ServerType;
 import io.github.hylexus.xtream.codec.ext.jt808.spec.Jt808Session;
 import io.github.hylexus.xtream.quickstart.ext.jt808.attachment.nonblocking.service.AttachmentFileServiceNonblocking;
-import jakarta.annotation.Nullable;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
-import java.io.IOException;
-import java.time.Duration;
-import java.util.Collections;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
+import java.util.List;
 
 /**
  * 苏标附件服务处理器
@@ -49,142 +43,67 @@ import java.util.concurrent.ConcurrentMap;
  */
 @Component
 @Jt808RequestHandler
+@ReferencedByDocs("ext/jt/jt808/extension/jiangsu.md")
 public class AttachmentFileHandlerNonBlocking {
     private static final Logger log = LoggerFactory.getLogger(AttachmentFileHandlerNonBlocking.class);
-    // <terminalId, <fileName, AttachmentItem>>
-    // 只是个示例而已 看你需求自己改造
-    private final Cache<String, ConcurrentMap<String, BuiltinMessage1210.AttachmentItem>> attachmentItemCache = Caffeine.newBuilder()
-            .expireAfterWrite(Duration.ofMinutes(5))
-            .build();
+    private final AttachmentFileServiceNonblocking files;
 
-    private final AttachmentFileServiceNonblocking attachmentFileService;
-
-    public AttachmentFileHandlerNonBlocking(AttachmentFileServiceNonblocking attachmentFileService) {
-        this.attachmentFileService = attachmentFileService;
+    public AttachmentFileHandlerNonBlocking(AttachmentFileServiceNonblocking files) {
+        this.files = files;
     }
 
     @Jt808RequestHandlerMapping(messageIds = 0x1210)
     @Jt808ResponseBody(messageId = 0x8001)
-    public Mono<ServerCommonReplyMessage> processMsg0x1210(Jt808RequestEntity<BuiltinMessage1210> requestEntity, Jt808Session session) {
-        // 结果; 0:成功/确认; 1:失败; 2:消息有误; 3:不支持; 4:报警处理确认
-        final BuiltinMessage1210 body = requestEntity.getBody();
-        log.info("[0x1210] ==> {}", body);
-        if (requestEntity.getServerType() == Jt808ServerType.INSTRUCTION_SERVER) {
-            log.error("[0x1210] 不应该由指令服务器对应的端口处理");
-            return Mono.just(ServerCommonReplyMessage.of(requestEntity, (byte) 3));
+    public Mono<ServerCommonReplyMessage> processMsg0x1210(Jt808RequestEntity<BuiltinMessage1210> request, Jt808Session session) {
+        if (request.getServerType() != Jt808ServerType.ATTACHMENT_SERVER) {
+            return Mono.just(ServerCommonReplyMessage.of(request, (byte) 3));
         }
-        final Map<String, BuiltinMessage1210.AttachmentItem> itemMap = this.attachmentItemCache.get(session.terminalId(), key -> new ConcurrentHashMap<>());
-        for (final BuiltinMessage1210.AttachmentItem item : body.getAttachmentItemList()) {
-            item.setGroup(body);
-            itemMap.put(item.getFileName().trim(), item);
-        }
-        return Mono.just(ServerCommonReplyMessage.success(requestEntity));
+        this.files.register(session.terminalId(), request.getBody());
+        return Mono.just(ServerCommonReplyMessage.success(request));
     }
 
     @Jt808RequestHandlerMapping(messageIds = 0x1211)
     @Jt808ResponseBody(messageId = 0x8001)
-    public Mono<ServerCommonReplyMessage> processMsg0x1211(Jt808RequestEntity<BuiltinMessage1211> requestEntity, Jt808Session session) {
-        log.info("[0x1211] ==> {}", requestEntity.getBody());
-        // 结果; 0:成功/确认; 1:失败; 2:消息有误; 3:不支持; 4:报警处理确认
-        if (requestEntity.getServerType() == Jt808ServerType.INSTRUCTION_SERVER) {
-            log.error("[0x1211] 不应该由指令服务器对应的端口处理");
-            return Mono.just(ServerCommonReplyMessage.of(requestEntity, (byte) 3));
+    public Mono<ServerCommonReplyMessage> processMsg0x1211(Jt808RequestEntity<BuiltinMessage1211> request, Jt808Session session) {
+        if (request.getServerType() != Jt808ServerType.ATTACHMENT_SERVER) {
+            return Mono.just(ServerCommonReplyMessage.of(request, (byte) 3));
         }
-        final Map<String, BuiltinMessage1210.AttachmentItem> items = this.attachmentItemCache.getIfPresent(session.terminalId());
-        if (items == null) {
-            log.error("[0x1211] 未找到对应的 0x1210 元数据: terminalId={}, fileName={}", requestEntity.getHeader().terminalId(), requestEntity.getBody().getFileName());
-            return Mono.just(ServerCommonReplyMessage.of(requestEntity, (byte) 2));
-        }
-        final BuiltinMessage1210.AttachmentItem attachmentItem = items.get(requestEntity.getBody().getFileName().trim());
-        if (attachmentItem == null) {
-            log.error("[0x1211] 收到未知文件上传请求: terminalId={}, fileName={}", requestEntity.getHeader().terminalId(), requestEntity.getBody().getFileName());
-            return Mono.just(ServerCommonReplyMessage.of(requestEntity, (byte) 2));
-        }
+        return this.files.start(session.terminalId(), request.getBody())
+                .thenReturn(ServerCommonReplyMessage.success(request))
+                .onErrorResume(ex -> {
+                    log.error("[0x1211] 准备附件失败，终端={}，文件={}", session.terminalId(), request.getBody().getFileName(), ex);
+                    final byte result = ex instanceof IllegalArgumentException ? (byte) 2 : (byte) 1;
+                    return Mono.just(ServerCommonReplyMessage.of(request, result));
+                });
+    }
 
-        // 创建本地文件
-        return Mono.<String>create(sink -> {
-            try {
-                attachmentItem.setFileType(requestEntity.getBody().getFileType());
-                final String filePath = this.attachmentFileService.createFileIfNecessary(session.terminalId(), attachmentItem);
-                sink.success(filePath);
-            } catch (IOException e) {
-                sink.error(e);
-            }
-        }).map(ignored -> {
-            // ...
-            return ServerCommonReplyMessage.success(requestEntity);
-        });
+    @Jt808RequestHandlerMapping(messageIds = 0x30316364, desc = "苏标扩展码流")
+    public Mono<Void> processMsg30316364(Jt808Request request, @Jt808RequestBody BuiltinMessage30316364 body, @Nullable Jt808Session session) {
+        if (request.serverType() != Jt808ServerType.ATTACHMENT_SERVER || session == null) {
+            log.warn("[0x30316364] 缺少附件会话，终端={}，文件={}", request.terminalId(), body.getFileName());
+            return Mono.empty();
+        }
+        return this.files.write(session.terminalId(), body);
     }
 
     @Jt808RequestHandlerMapping(messageIds = 0x1212)
     @Jt808ResponseBody(messageId = 0x9212)
-    public Mono<BuiltinMessage9212> processMsg0x1212(Jt808RequestEntity<BuiltinMessage1212> requestEntity, Jt808Session session) {
-        final BuiltinMessage1212 body = requestEntity.getBody();
-        log.info("[0x1212] ==> {}", body);
-        if (requestEntity.getServerType() == Jt808ServerType.INSTRUCTION_SERVER) {
-            log.error("[0x1212] 不应该由指令服务器对应的端口处理");
-            // 这里可以考虑关掉连接
+    public Mono<BuiltinMessage9212> processMsg0x1212(Jt808RequestEntity<BuiltinMessage1212> request, Jt808Session session) {
+        if (request.getServerType() != Jt808ServerType.ATTACHMENT_SERVER) {
             return Mono.empty();
         }
-
-        final ConcurrentMap<String, BuiltinMessage1210.AttachmentItem> items = this.attachmentItemCache.getIfPresent(session.terminalId());
-        if (items == null) {
-            log.error("[0x1212] 未找到文件元数据, 附件上传之前没有没有发送 0x1210,0x1211 消息??? terminalId={},fileName={}", session.terminalId(), body.getFileName());
-            return Mono.empty();
-        }
-        final BuiltinMessage1210.AttachmentItem attachmentItem = items.get(body.getFileName().trim());
-        if (attachmentItem == null) {
-            log.error("[0x1212] 未找到文件元数据, 附件上传之前没有没有发送 0x1210,0x1211 消息??? terminalId={},fileName={}", session.terminalId(), body.getFileName());
-            return Mono.empty();
-        }
-
-        return this.attachmentFileService.moveFileToRemoteStorage(requestEntity, attachmentItem, false)
-                .onErrorResume(Throwable.class, throwable -> {
-                    log.error("Error occurred while moveFileToRemoteStorage", throwable);
-                    return Mono.just(false);
-                })
-                .map(ignored -> {
-                    // 这里忽略了需要重传的文件的处理
-                    final BuiltinMessage9212 responseMessageBody = new BuiltinMessage9212();
-                    responseMessageBody.setFileName(body.getFileName());
-                    responseMessageBody.setFileType(body.getFileType());
-                    // 0x00：完成
-                    // 0x01：需要补传
-                    responseMessageBody.setUploadResult((short) 0x00);
-                    responseMessageBody.setPackageCountToReTransmit((short) 0);
-                    responseMessageBody.setRetransmitItemList(Collections.emptyList());
-                    return responseMessageBody;
-                });
-    }
-
-    /**
-     * 这里对应的是苏标附件上传的码流: 0x31326364(并不是 1078 协议中的码流)
-     */
-    @Jt808RequestHandlerMapping(messageIds = 0x30316364, desc = "苏标扩展码流")
-    public Mono<Void> processMsg30316364(Jt808Request request, @Jt808RequestBody BuiltinMessage30316364 body, @Nullable Jt808Session session) {
-        log.info("[0x30316364] ==> {} -- {} -- {}", body.getFileName().trim(), body.getDataOffset(), body.getDataLength());
-
-        if (session == null) {
-            log.error("[0x30316364] session == null, 附件上传之前没有没有发送 0x1210,0x1211 消息???");
-            return Mono.empty();
-        }
-
-        final Map<String, BuiltinMessage1210.AttachmentItem> itemMap = attachmentItemCache.getIfPresent(session.terminalId());
-        if (itemMap == null) {
-            log.error("[0x30316364] itemMap == null, 附件上传之前没有没有发送 0x1210,0x1211 消息???");
-            return Mono.empty();
-        }
-
-        final BuiltinMessage1210.AttachmentItem item = itemMap.get(body.getFileName().trim());
-        if (item == null) {
-            log.error("[0x30316364] 收到未知附件上传消息: terminalId={},{}", request.terminalId(), body);
-            return Mono.empty();
-        }
-
-        // 写入本地文件
-        return this.attachmentFileService.writeDataFragmentAsync(session, body, item)
-                .flatMap(dataSize -> {
-                    // ...
+        final BuiltinMessage1212 body = request.getBody();
+        // 0x1212 表示终端已发送完毕。校验通过并保留本地文件后，才回复 0x9212 成功。
+        return this.files.finish(session.terminalId(), body)
+                .then(Mono.fromSupplier(() -> new BuiltinMessage9212()
+                        .setFileName(body.getFileName())
+                        .setFileType(body.getFileType())
+                        .setUploadResult((short) 0)
+                        .setPackageCountToReTransmit((short) 0)
+                        .setRetransmitItemList(List.of()))
+                )
+                .onErrorResume(ex -> {
+                    log.error("[0x1212] 完成附件失败，终端={}，文件={}", session.terminalId(), body.getFileName(), ex);
                     return Mono.empty();
                 });
     }

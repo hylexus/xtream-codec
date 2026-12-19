@@ -21,4 +21,6 @@ dependencies {
     api(project(":ext:jt:jt-808-server-dashboard-spring-boot-starter-reactive"))
     api("org.springframework.boot:spring-boot-starter-logging")
 
+    testImplementation("org.mockito:mockito-core")
+
 }

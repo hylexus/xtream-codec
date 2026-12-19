@@ -1,0 +1,165 @@
+/*
+ * Copyright 2024-present the original author or authors.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package io.github.hylexus.xtream.quickstart.ext.jt808.attachment.blocking.service;
+
+import io.github.hylexus.xtream.codec.ext.jt808.builtin.messages.ext.BuiltinMessage1210;
+import io.github.hylexus.xtream.codec.ext.jt808.builtin.messages.ext.BuiltinMessage1211;
+import io.github.hylexus.xtream.codec.ext.jt808.builtin.messages.ext.BuiltinMessage1212;
+import io.github.hylexus.xtream.codec.ext.jt808.builtin.messages.ext.BuiltinMessage30316364;
+import io.github.hylexus.xtream.codec.ext.jt808.builtin.messages.ext.BuiltinMessage9212;
+import io.github.hylexus.xtream.codec.ext.jt808.builtin.messages.response.ServerCommonReplyMessage;
+import io.github.hylexus.xtream.codec.ext.jt808.spec.Jt808Request;
+import io.github.hylexus.xtream.codec.ext.jt808.spec.Jt808RequestEntity;
+import io.github.hylexus.xtream.codec.ext.jt808.spec.Jt808RequestHeader;
+import io.github.hylexus.xtream.codec.ext.jt808.spec.Jt808ServerType;
+import io.github.hylexus.xtream.codec.ext.jt808.spec.Jt808Session;
+import io.github.hylexus.xtream.quickstart.ext.jt808.attachment.blocking.handler.AttachmentFileHandlerBlocking;
+import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.Arrays;
+import java.util.Objects;
+import java.util.concurrent.atomic.AtomicLong;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+class AttachmentFileHandlerTest {
+    private static final String TERMINAL = "013912344329";
+    private static final String FILE = "alarm.png";
+    private final Jt808Request request = mock(Jt808Request.class);
+    private final Jt808Session session = mock(Jt808Session.class);
+
+    AttachmentFileHandlerTest() {
+        final Jt808RequestHeader header = mock(Jt808RequestHeader.class);
+        when(header.terminalId()).thenReturn(TERMINAL);
+        when(this.request.header()).thenReturn(header);
+        when(this.request.serverType()).thenReturn(Jt808ServerType.ATTACHMENT_SERVER);
+        when(this.session.terminalId()).thenReturn(TERMINAL);
+    }
+
+    @Test
+    void expiresIdleAttachmentsIndependently(@TempDir Path directory) throws IOException {
+        final var elapsed = new AtomicLong();
+        final var handler = new AttachmentFileHandlerBlocking(
+                new AttachmentFileServiceBlocking(directory, elapsed::get));
+        this.register(handler, "active.png", "idle.png");
+        assertEquals((short) 0, this.start(handler, "active.png", 4).getResult());
+        elapsed.set(Duration.ofMinutes(4).toNanos());
+        this.write(handler, "active.png", 0, new byte[]{1});
+        this.register(handler, "new.png");
+
+        elapsed.set(Duration.ofMinutes(6).toNanos());
+        assertEquals((short) 2, this.start(handler, "idle.png", 4).getResult());
+        assertEquals((short) 0, this.start(handler, "active.png", 4).getResult());
+        assertEquals((short) 0, this.start(handler, "new.png", 4).getResult());
+    }
+
+    @Test
+    void completesLocalFileAndClearsOnlyItsRegistration(@TempDir Path directory) throws IOException {
+        final var handler = new AttachmentFileHandlerBlocking(new AttachmentFileServiceBlocking(directory));
+        this.register(handler, FILE, "other.png");
+        assertEquals((short) 0, this.start(handler, FILE, 4).getResult());
+        this.write(handler, FILE, 2, new byte[]{3, 4});
+
+        assertNull(this.finish(handler, FILE, 4));
+        assertTrue(onlyFile(directory).getFileName().toString().endsWith(".part"));
+
+        this.write(handler, FILE, 0, new byte[]{1, 2});
+        assertNull(this.finish(handler, FILE, 5));
+        final var reply = Objects.requireNonNull(this.finish(handler, FILE, 4));
+        assertEquals((short) 0, reply.getUploadResult());
+        assertEquals(FILE, reply.getFileName());
+
+        final Path file = onlyFile(directory);
+        assertFalse(file.getFileName().toString().endsWith(".part"));
+        assertArrayEquals(new byte[]{1, 2, 3, 4}, Files.readAllBytes(file));
+        assertNull(this.finish(handler, FILE, 4));
+        assertEquals((short) 0, this.start(handler, "other.png", 4).getResult());
+    }
+
+    @Test
+    void rejectsMismatchedStartSize(@TempDir Path directory) throws IOException {
+        final var handler = new AttachmentFileHandlerBlocking(new AttachmentFileServiceBlocking(directory));
+        this.register(handler, FILE);
+        assertEquals((short) 2, this.start(handler, FILE, 5).getResult());
+        try (final var files = Files.list(directory)) {
+            assertEquals(0L, files.count());
+        }
+        assertEquals((short) 0, this.start(handler, FILE, 4).getResult());
+    }
+
+    @Test
+    void writeFailurePreventsCompletionEvenWithFullCoverage(@TempDir Path directory) throws IOException {
+        final var handler = new AttachmentFileHandlerBlocking(new AttachmentFileServiceBlocking(directory));
+        this.register(handler, FILE);
+        assertEquals((short) 0, this.start(handler, FILE, 4).getResult());
+        this.write(handler, FILE, 0, new byte[]{1, 2, 3, 4});
+        assertThrows(IOException.class, () -> this.write(handler, FILE, 4, new byte[]{5}));
+        assertNull(this.finish(handler, FILE, 4));
+        assertTrue(onlyFile(directory).getFileName().toString().endsWith(".part"));
+    }
+
+    private void register(AttachmentFileHandlerBlocking handler, String... names) {
+        final var items = Arrays.stream(names)
+                .map(name -> new BuiltinMessage1210.AttachmentItem().setFileName(name).setFileSize(4))
+                .toList();
+        final var group = new BuiltinMessage1210().setAttachmentItemList(items);
+        handler.processMsg0x1210(new Jt808RequestEntity<>(this.request, group), this.session);
+    }
+
+    private ServerCommonReplyMessage start(AttachmentFileHandlerBlocking handler, String name, long size) {
+        final var body = new BuiltinMessage1211().setFileName(name).setFileSize(size);
+        return handler.processMsg0x1211(new Jt808RequestEntity<>(this.request, body), this.session);
+    }
+
+    private void write(AttachmentFileHandlerBlocking handler, String name, long offset, byte[] data) throws IOException {
+        handler.processMsg30316364(this.request, fragment(name, offset, data), this.session);
+    }
+
+    private static BuiltinMessage30316364 fragment(String name, long offset, byte[] data) {
+        return new BuiltinMessage30316364().setFileName(name).setDataOffset(offset)
+                .setDataLength(data.length).setData(data);
+    }
+
+    private @Nullable BuiltinMessage9212 finish(AttachmentFileHandlerBlocking handler, String name, long size) {
+        return handler.processMsg0x1212(this.completion(name, size), this.session);
+    }
+
+    private Jt808RequestEntity<BuiltinMessage1212> completion(String name, long size) {
+        return new Jt808RequestEntity<>(this.request, new BuiltinMessage1212().setFileName(name).setFileSize(size));
+    }
+
+    private static Path onlyFile(Path directory) throws IOException {
+        try (final var paths = Files.list(directory)) {
+            final var files = paths.toList();
+            assertEquals(1, files.size());
+            return files.getFirst();
+        }
+    }
+}

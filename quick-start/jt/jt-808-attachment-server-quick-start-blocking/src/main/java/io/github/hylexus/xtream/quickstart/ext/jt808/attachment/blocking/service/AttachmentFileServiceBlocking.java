@@ -16,166 +16,162 @@
 
 package io.github.hylexus.xtream.quickstart.ext.jt808.attachment.blocking.service;
 
-
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
+import com.github.benmanes.caffeine.cache.Ticker;
 import io.github.hylexus.xtream.codec.ext.jt808.builtin.messages.ext.BuiltinMessage1210;
+import io.github.hylexus.xtream.codec.ext.jt808.builtin.messages.ext.BuiltinMessage1211;
 import io.github.hylexus.xtream.codec.ext.jt808.builtin.messages.ext.BuiltinMessage1212;
 import io.github.hylexus.xtream.codec.ext.jt808.builtin.messages.ext.BuiltinMessage30316364;
-import io.github.hylexus.xtream.codec.ext.jt808.spec.Jt808RequestEntity;
-import io.github.hylexus.xtream.codec.ext.jt808.spec.Jt808Session;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import reactor.core.scheduler.Scheduler;
-import reactor.core.scheduler.Schedulers;
 
-import java.io.File;
 import java.io.IOException;
-import java.io.RandomAccessFile;
 import java.nio.ByteBuffer;
-import java.nio.channels.AsynchronousFileChannel;
+import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
-import java.time.format.DateTimeFormatter;
-import java.util.concurrent.Future;
+import java.time.Duration;
+import java.util.TreeMap;
+import java.util.UUID;
 
 /**
+ * 在本地组装苏标报警附件。
+ * <p>
+ * 从 {@link #register} 登记文件清单，经 {@link #start} 创建临时文件和 {@link #write} 写入分片，
+ * 到 {@link #finish} 校验后保留成品。处理器只在完成方法成功时回复 0x9212 成功。
+ *
  * @author hylexus
+ * @author Codex (AI)
  */
 @Service
 public class AttachmentFileServiceBlocking {
-
-    public static final Scheduler SCHEDULER = Schedulers.boundedElastic();
     private static final Logger log = LoggerFactory.getLogger(AttachmentFileServiceBlocking.class);
-    private final String temporaryPath;
+    private final Path directory;
+    private final Cache<Key, Upload> uploads;
 
-    public AttachmentFileServiceBlocking(@Value("${demo-app.attachment-server.temporary-path}") String temporaryPath) {
-        this.temporaryPath = temporaryPath;
-        final File file = new File(temporaryPath);
-        if (!file.exists() && !file.mkdirs()) {
-            throw new RuntimeException("创建临时目录失败:" + temporaryPath);
+    @Autowired
+    public AttachmentFileServiceBlocking(@Value("${demo-app.attachment-server.temporary-path}") Path directory) {
+        this(directory, Ticker.systemTicker());
+    }
+
+    AttachmentFileServiceBlocking(Path directory, Ticker ticker) {
+        this.directory = directory;
+        // 只缓存上传状态。某个文件连续五分钟未访问时，磁盘上的 .part 文件仍可供排查。
+        this.uploads = Caffeine.newBuilder().expireAfterAccess(Duration.ofMinutes(5)).ticker(ticker).build();
+    }
+
+    // 0x1210 可以一次登记多个文件，后续报文按终端号和文件名查找。
+    private record Key(String terminal, String name) {
+        Key {
+            name = name.trim();
         }
     }
 
-    private String generateAlarmFilePath(String terminalId, BuiltinMessage1210.AttachmentItem attachmentItem) {
-        final String time = DateTimeFormatter.ofPattern("yyyyMMddHH").format(attachmentItem.getGroup().getAlarmIdentifier().getTime());
-        return time + File.separator
-               + terminalId + File.separator
-               + DateTimeFormatter.ofPattern("mm").format(attachmentItem.getGroup().getAlarmIdentifier().getTime())
-               + "-"
-               + attachmentItem.getGroup().getAlarmNo() + File.separator
-               + attachmentItem.getFileName();
-    }
-
-    // OSS中的存储路径
-    private String generateAlarmFileRemotePath(String terminalId, BuiltinMessage1210.AttachmentItem attachmentItem) {
-        return this.generateAlarmFilePath(terminalId, attachmentItem);
-    }
-
-    // 本地临时文件路径
-    private String generateAlarmFileLocalPath(String terminalId, BuiltinMessage1210.AttachmentItem attachmentItem) {
-        return this.temporaryPath + File.separator
-               + "alarm" + File.separator
-               + this.generateAlarmFilePath(terminalId, attachmentItem);
-    }
-
-    public int writeDataFragmentAsync(Jt808Session session, BuiltinMessage30316364 body, BuiltinMessage1210.AttachmentItem attachmentItem) {
-        // 本地临时文件路径
-        final String filePath = this.generateAlarmFileLocalPath(session.terminalId(), attachmentItem);
-
-        // 使用 AsynchronousFileChannel
-        // return this.writeDataWithAsynchronousFileChannel(body, filePath);
-        // 使用 RandomAccessFile
-        return this.writeDataWithRandomAccessFile(body, filePath);
-    }
-
-    public boolean moveFileToRemoteStorage(Jt808RequestEntity<BuiltinMessage1212> requestEntity, BuiltinMessage1210.AttachmentItem attachmentItem, boolean deleteLocalFile) {
-        final String terminalId = requestEntity.getHeader().terminalId();
-        final String localFilePath = this.generateAlarmFileLocalPath(terminalId, attachmentItem);
-        final String remoteFilePath = this.generateAlarmFileRemotePath(terminalId, attachmentItem);
-        if (deleteLocalFile) {
-            log.info("Moving file(DeleteLocalFile) from {} to remote storage: {}", localFilePath, remoteFilePath);
-        } else {
-            log.info("Moving file(RetainLocalFile) from {} to remote storage: {}", localFilePath, remoteFilePath);
+    public void register(String terminal, BuiltinMessage1210 group) {
+        for (final var item : group.getAttachmentItemList()) {
+            this.uploads.put(new Key(terminal, item.getFileName()), new Upload(item.getFileSize(), this.directory));
         }
-        return this.uploadToOss(deleteLocalFile, localFilePath, remoteFilePath);
     }
 
-    private boolean uploadToOss(boolean deleteLocalFile, String localFilePath, String remoteFilePath) {
-        log.info("Uploading file to remote storage: {}", remoteFilePath);
-        // todo 这里省略上传到其他存储介质(OSS,Minio,...)的过程
-        if (deleteLocalFile) {
-            try {
-                Files.delete(Paths.get(localFilePath));
-            } catch (IOException e) {
-                throw new RuntimeException(e);
+    private Upload lookup(Key key) {
+        final Upload upload = this.uploads.getIfPresent(key);
+        if (upload == null) {
+            throw new IllegalArgumentException("缺少附件登记信息 " + key);
+        }
+        return upload;
+    }
+
+    public void start(String terminal, BuiltinMessage1211 body) throws IOException {
+        this.lookup(new Key(terminal, body.getFileName())).start(body.getFileSize());
+    }
+
+    public void write(String terminal, BuiltinMessage30316364 body) throws IOException {
+        final Key key = new Key(terminal, body.getFileName());
+        try {
+            this.lookup(key).write(body);
+        } catch (IOException | RuntimeException ex) {
+            log.error("附件分片写入失败 {}", key, ex);
+            throw ex;
+        }
+    }
+
+    public void finish(String terminal, BuiltinMessage1212 body) throws IOException {
+        final Key key = new Key(terminal, body.getFileName());
+        final Upload upload = this.lookup(key);
+        final Path file = upload.finish(body.getFileSize());
+        // 若过程中收到同名文件的新登记，只移除本次完成的状态。
+        this.uploads.asMap().remove(key, upload);
+        log.info("附件已保存 {}，本地文件={}", key, file);
+    }
+
+    private static final class Upload {
+        private final long fileSize;
+        private final Path partialPath;
+        private final Path completedPath;
+        // 键是起始偏移，值是结束偏移（不含）。按起点排序后可检查文件覆盖范围。
+        private final TreeMap<Long, Long> fragments = new TreeMap<>();
+        private boolean started;
+        private boolean failed;
+
+        private Upload(long fileSize, Path directory) {
+            this.fileSize = fileSize;
+            // 用服务端生成的文件名区分不同上传。终端传入的文件名只参与查找和日志。
+            final String id = UUID.randomUUID().toString();
+            this.partialPath = directory.resolve(id + ".part");
+            this.completedPath = directory.resolve(id);
+        }
+
+        synchronized void start(long size) throws IOException {
+            if (size <= 0 || size != this.fileSize) {
+                throw new IllegalArgumentException("附件开始报文的大小与登记不一致");
+            }
+            if (!this.started) {
+                Files.createDirectories(this.partialPath.getParent());
+                Files.createFile(this.partialPath);
+                this.started = true;
             }
         }
-        return true;
-    }
 
-    private int writeDataWithRandomAccessFile(BuiltinMessage30316364 body, String filePath) {
-        // 文件已经在 0x1211 消息中创建过了
-        try (final RandomAccessFile file = new RandomAccessFile(filePath, "rws")) {
-            file.seek(body.getDataOffset());
-            final int dataLength = (int) body.getDataLength();
-            file.write(body.getData(), 0, dataLength);
-            return dataLength;
-        } catch (IOException e) {
-            log.error("Error writing data to file: {}", e.getMessage());
-            return 0;
-        }
-    }
-
-    @SuppressWarnings("unused")
-    private int writeDataWithAsynchronousFileChannel(BuiltinMessage30316364 body, String filePath) {
-        // 文件已经在 0x1211 消息中创建过了
-        try (final AsynchronousFileChannel channel = AsynchronousFileChannel.open(
-                Path.of(filePath),
-                StandardOpenOption.WRITE,
-                StandardOpenOption.READ,
-                StandardOpenOption.SPARSE
-        )) {
-            final ByteBuffer buffer = ByteBuffer.wrap(body.getData());
-            final Future<Integer> writeFuture = channel.write(buffer, body.getDataOffset());
-            return writeFuture.get();
-        } catch (Throwable e) {
-            throw new RuntimeException(e);
-        }
-    }
-
-    public String createFileIfNecessary(String terminalId, BuiltinMessage1210.AttachmentItem attachmentItem) throws IOException {
-        final String filePath = this.generateAlarmFileLocalPath(terminalId, attachmentItem);
-        this.createFileIfNecessary(filePath);
-        return filePath;
-    }
-
-    void createFileIfNecessary(String filePath) throws IOException {
-        final File tempFile = new File(filePath);
-        if (tempFile.exists()) {
-            return;
-        }
-        if (!tempFile.getParentFile().exists()) {
-            synchronized (this) {
-                if (!tempFile.getParentFile().exists()) {
-                    if (!tempFile.getParentFile().mkdirs()) {
-                        throw new RuntimeException("新建目录失败:" + tempFile.getParentFile());
-                    }
+        synchronized void write(BuiltinMessage30316364 body) throws IOException {
+            final long offset = body.getDataOffset();
+            final long length = body.getDataLength();
+            try (final FileChannel file = FileChannel.open(this.partialPath, StandardOpenOption.WRITE)) {
+                if (offset < 0 || length <= 0 || length != body.getData().length || offset > this.fileSize - length) {
+                    throw new IOException("分片超出附件范围");
                 }
+                // 终端可乱序发送分片。整片写完后才更新覆盖区间。
+                file.position(offset);
+                final ByteBuffer data = ByteBuffer.wrap(body.getData());
+                while (data.hasRemaining()) {
+                    final int ignored = file.write(data);
+                }
+                this.fragments.merge(offset, offset + length, Math::max);
+            } catch (IOException ex) {
+                this.failed = true;
+                throw ex;
             }
         }
 
-        if (!tempFile.exists()) {
-            synchronized (this) {
-                if (!tempFile.exists()) {
-                    if (!tempFile.createNewFile()) {
-                        throw new RuntimeException("新建文件失败:" + tempFile);
-                    }
+        synchronized Path finish(long size) throws IOException {
+            // 末片先到也可能让文件达到目标长度。end 表示从 0 开始连续写到的位置。
+            // 例如 [0, 4) 和 [6, 10) 中间仍缺少 [4, 6)。
+            long end = 0;
+            for (final var part : this.fragments.entrySet()) {
+                if (part.getKey() > end) {
+                    break;
                 }
+                end = Math.max(end, part.getValue());
             }
+            if (this.failed || size <= 0 || size != this.fileSize || end != size) {
+                throw new IllegalStateException("附件写入失败或数据不完整");
+            }
+            // 完整的文件去掉 .part 后缀，留在本地供查看。
+            return Files.move(this.partialPath, this.completedPath);
         }
     }
-
 }
