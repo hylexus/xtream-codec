@@ -1,15 +1,3 @@
-export interface DatabaseConfig {
-    label: string;
-    value: string;
-    enabled: boolean;
-}
-
-export interface OssConfig {
-    label: string;
-    value: string;
-    enabled: boolean;
-}
-
 export interface AlarmInfoVo {
     id: string;
     terminalId: string;
@@ -42,7 +30,6 @@ export interface TraceLogVo {
     currentPackageNo: number;
     totalPackage: number;
     requestHex: string;
-    requestHexEscaped: string;
     responseHex?: string;
     subpackage: boolean;
 }
@@ -72,12 +59,9 @@ export interface Command8104Response {
 }
 
 export interface QuickstartServerConfig {
-    database: Array<DatabaseConfig>;
-    oss: Array<OssConfig>;
     server: {
         type: string,
         port: number,
-        availableIpAddresses: Array<string>
     },
     jt808: {
         instructionServer: {

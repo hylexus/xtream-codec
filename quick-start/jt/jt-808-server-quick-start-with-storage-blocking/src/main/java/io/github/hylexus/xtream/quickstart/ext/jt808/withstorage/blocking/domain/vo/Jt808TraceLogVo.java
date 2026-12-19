@@ -17,8 +17,6 @@
 package io.github.hylexus.xtream.quickstart.ext.jt808.withstorage.blocking.domain.vo;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
-import io.github.hylexus.xtream.quickstart.ext.jt808.withstorage.blocking.domain.values.Jt808NetType;
-import io.github.hylexus.xtream.quickstart.ext.jt808.withstorage.blocking.domain.values.Jt808Version;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
@@ -34,9 +32,9 @@ public class Jt808TraceLogVo {
     private String requestId;
     private String traceId;
     private String terminalId;
-    private Jt808NetType netType;
+    private String netType;
     private int messageId;
-    private Jt808Version version;
+    private String version;
     private int flowId;
     private int messageBodyLength;
     private int messageBodyProperty;
@@ -48,7 +46,6 @@ public class Jt808TraceLogVo {
     private int currentPackageNo;
     private int totalPackage;
     private String requestHex;
-    private String requestHexEscaped;
 
     private String responseHex;
 

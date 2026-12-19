@@ -18,36 +18,36 @@ package io.github.hylexus.xtream.quickstart.ext.jt808.withstorage.blocking.contr
 
 import io.github.hylexus.xtream.codec.ext.jt808.builtin.messages.response.BuiltinMessage8104;
 import io.github.hylexus.xtream.codec.ext.jt808.extensions.Jt808CommandSender;
-import io.github.hylexus.xtream.quickstart.ext.jt808.withstorage.blocking.domain.dto.Command9104Dto;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import io.github.hylexus.xtream.quickstart.ext.jt808.withstorage.blocking.domain.dto.Command8104Dto;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 import reactor.core.publisher.Mono;
 
 @RestController
 @RequestMapping("/api/jt-808-quick-start-with-storage/v1/command")
 public class DemoCommandController {
-    private static final Logger log = LoggerFactory.getLogger(DemoCommandController.class);
     private final Jt808CommandSender jt808CommandSender;
 
     public DemoCommandController(Jt808CommandSender jt808CommandSender) {
         this.jt808CommandSender = jt808CommandSender;
     }
 
+    /**
+     * 下发 0x8104 后，等待 {@link io.github.hylexus.xtream.quickstart.ext.jt808.withstorage.blocking.handler.Jt808QuickStartRequestHandler#processMessage0104 终端参数应答}。
+     * 当前示例用虚拟线程处理 HTTP 请求，在此等待终端应答或超时。
+     */
     @PostMapping("/8104")
-    public Object command8104(@RequestBody Command9104Dto dto) {
-        final Object response = this.jt808CommandSender.sendObjectAndWaitingResponse(
+    public Object command8104(@RequestBody Command8104Dto dto) {
+        return this.jt808CommandSender.sendObjectAndWaitingResponse(
                         dto.getSessionId(),
                         Mono.just(new BuiltinMessage8104()),
                         0x0104
                 )
-                // MVC 环境下 `.block()` 这种阻塞操作是可以的
-                .block(dto.getTimeout());
-        log.info("0x8104 response: {}", response);
-        return response;
+                .timeout(dto.getTimeout(), Mono.error(() -> new ResponseStatusException(HttpStatus.GATEWAY_TIMEOUT, "等待终端参数应答超时")))
+                .block();
     }
-
 }

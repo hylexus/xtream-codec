@@ -27,22 +27,18 @@ dependencies {
 
     // region jdbc
     api("cn.mybatis-mp:mybatis-mp-spring-boot-starter")
-    api("cn.mybatis-mp:mybatis-mp-datasource-routing")
 
     api("com.mysql:mysql-connector-j")
-    api("org.postgresql:postgresql")
-    api("com.clickhouse:clickhouse-jdbc")
     // endregion jdbc
 
     // 对象存储
-    api("io.minio:minio")
+    implementation("software.amazon.awssdk:s3")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.mockito:mockito-core")
 
 }
 
-// ./gradlew clean build -P xtream.frontend.build.jt808-quickstart-ui.blocking.enabled=true
 xtreamCodecFrontendBuild {
     enabled.set(xtreamConfig.buildJt808QuickstartUi)
     group.set("jt808-quickstart")

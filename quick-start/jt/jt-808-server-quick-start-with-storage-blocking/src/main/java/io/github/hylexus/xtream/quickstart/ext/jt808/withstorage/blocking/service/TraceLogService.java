@@ -16,20 +16,50 @@
 
 package io.github.hylexus.xtream.quickstart.ext.jt808.withstorage.blocking.service;
 
+import io.github.hylexus.xtream.codec.base.web.domain.dto.PageableDto;
 import io.github.hylexus.xtream.codec.base.web.domain.vo.PageableVo;
-import io.github.hylexus.xtream.quickstart.ext.jt808.withstorage.blocking.domain.dto.Jt808TraceLogDto;
+import io.github.hylexus.xtream.codec.ext.jt808.spec.Jt808MessageDescriptionRegistry;
+import io.github.hylexus.xtream.quickstart.ext.jt808.withstorage.blocking.domain.converter.Jt808EntityConverter;
+import io.github.hylexus.xtream.quickstart.ext.jt808.withstorage.blocking.domain.entity.Jt808RequestTraceLogEntity;
+import io.github.hylexus.xtream.quickstart.ext.jt808.withstorage.blocking.domain.entity.Jt808ResponseTraceLogEntity;
 import io.github.hylexus.xtream.quickstart.ext.jt808.withstorage.blocking.domain.event.Jt808EventPayloads;
 import io.github.hylexus.xtream.quickstart.ext.jt808.withstorage.blocking.domain.vo.Jt808TraceLogVo;
+import io.github.hylexus.xtream.quickstart.ext.jt808.withstorage.blocking.mapper.Jt808RequestTraceLogMapper;
+import io.github.hylexus.xtream.quickstart.ext.jt808.withstorage.blocking.mapper.Jt808ResponseTraceLogMapper;
+import org.springframework.stereotype.Service;
 
-/**
- * @author hylexus
- */
-public interface TraceLogService {
+import java.util.List;
 
-    void afterRequestDecode(Jt808EventPayloads.Jt808ReceiveEvent event);
+@Service
+public class TraceLogService {
+    private final Jt808MessageDescriptionRegistry messageDescriptionRegistry;
+    private final Jt808RequestTraceLogMapper requestTraceLogMapper;
+    private final Jt808ResponseTraceLogMapper responseTraceLogMapper;
 
-    void beforeResponseSend(Jt808EventPayloads.Jt808SendEvent event);
+    public TraceLogService(Jt808MessageDescriptionRegistry messageDescriptionRegistry, Jt808RequestTraceLogMapper requestTraceLogMapper, Jt808ResponseTraceLogMapper responseTraceLogMapper) {
+        this.messageDescriptionRegistry = messageDescriptionRegistry;
+        this.requestTraceLogMapper = requestTraceLogMapper;
+        this.responseTraceLogMapper = responseTraceLogMapper;
+    }
 
-    PageableVo<Jt808TraceLogVo> listTraceLog(Jt808TraceLogDto dto);
+    public void afterRequestDecode(Jt808EventPayloads.Jt808ReceiveEvent event) {
+        final Jt808RequestTraceLogEntity entity = Jt808EntityConverter.toRequestLogEntity(event);
+        this.requestTraceLogMapper.insert(entity);
+    }
+
+    public void beforeResponseSend(Jt808EventPayloads.Jt808SendEvent event) {
+        final Jt808ResponseTraceLogEntity entity = Jt808EntityConverter.toResponseLogEntity(event);
+        this.responseTraceLogMapper.insert(entity);
+    }
+
+    public PageableVo<Jt808TraceLogVo> listTraceLog(PageableDto dto) {
+        final long total = this.requestTraceLogMapper.countTraceLog(dto);
+        if (total <= 0) {
+            return PageableVo.empty();
+        }
+        final List<Jt808TraceLogVo> voList = this.requestTraceLogMapper.listTraceLog(dto);
+        Jt808EntityConverter.setMessageDescription(voList, this.messageDescriptionRegistry::getDescription, "未知");
+        return PageableVo.of(total, voList);
+    }
 
 }

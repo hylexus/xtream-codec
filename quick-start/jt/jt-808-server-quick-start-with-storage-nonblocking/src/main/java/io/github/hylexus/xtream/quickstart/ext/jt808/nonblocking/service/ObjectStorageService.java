@@ -16,17 +16,49 @@
 
 package io.github.hylexus.xtream.quickstart.ext.jt808.nonblocking.service;
 
-import jakarta.annotation.Nullable;
+import io.github.hylexus.xtream.quickstart.ext.jt808.nonblocking.configuration.S3Configuration;
+import io.github.hylexus.xtream.quickstart.ext.jt808.nonblocking.utils.ContentTypeDetector;
+import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
+import software.amazon.awssdk.core.async.AsyncResponseTransformer;
+import software.amazon.awssdk.core.async.ResponsePublisher;
+import software.amazon.awssdk.services.s3.S3AsyncClient;
+import software.amazon.awssdk.services.s3.model.GetObjectResponse;
+import software.amazon.awssdk.services.s3.model.S3Exception;
 
-public interface ObjectStorageService {
+import java.nio.file.Path;
 
-    Mono<Boolean> bucketExists(String bucketName);
+@Service
+@RequiredArgsConstructor
+public class ObjectStorageService implements ApplicationRunner {
+    private final S3AsyncClient client;
+    private final S3Configuration.Settings settings;
 
-    Mono<Boolean> makeBucket(String bucketName);
+    @Override
+    public void run(ApplicationArguments args) {
+        // 仅在应用启动时等待私有桶就绪
+        try {
+            Mono.fromFuture(this.client.headBucket(b -> b.bucket(this.settings.bucket()))).block();
+        } catch (S3Exception ex) {
+            if (ex.statusCode() != 404) {
+                throw ex;
+            }
+            Mono.fromFuture(this.client.createBucket(b -> b.bucket(this.settings.bucket()))).block();
+        }
+    }
 
-    Mono<Boolean> makeBucketAccessibleWithAnonymous(String bucketName);
+    public Mono<Void> upload(Path file, String key, String fileName) {
+        final String type = ContentTypeDetector.detectContentType(fileName);
+        return Mono.fromFuture(() -> this.client.putObject(b -> b.bucket(this.settings.bucket()).key(key).contentType(type), file)).then();
+    }
 
-    Mono<Void> uploadFile(String bucketName, String localFilePath, @Nullable String objectName, @Nullable String contentType);
-
+    public Mono<ResponsePublisher<GetObjectResponse>> read(String key, @Nullable String range) {
+        return Mono.fromFuture(
+                () -> this.client.getObject(b -> b.bucket(this.settings.bucket()).key(key).range(range), AsyncResponseTransformer.toPublisher())
+        );
+    }
 }

@@ -145,6 +145,7 @@ export const zhSidebar = sidebar({
                     text: "入门", icon: "rocket", collapsible: false, children: [
                         '/ext/jt/jt808/quick-start/intro.md',
                         '/ext/jt/jt808/quick-start/quick-start.md',
+                        '/ext/jt/jt808/quick-start/with-storage.md',
                         '/ext/jt/jt808/quick-start/terminology.md',
                         '/ext/jt/jt808/quick-start/request-processing.md',
                         '/ext/jt/jt808/quick-start/building-from-source.md',

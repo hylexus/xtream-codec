@@ -86,6 +86,8 @@ docker run -it --rm -p 8888:8888 registry.cn-hangzhou.aliyuncs.com/xtream-codec/
 
 启动后打开 [http://localhost:8888/dashboard-ui/](http://localhost:8888/dashboard-ui/)。
 
+要在 MySQL 中查看报文、在 RustFS 中保存附件，可直接复制[带存储的 compose.yaml](quick-start/jt/jt-808-server-quick-start-with-storage/compose.yaml)，按[启动指南](quick-start/jt/jt-808-server-quick-start-with-storage/README.md)选择阻塞版或非阻塞版。
+
 | Dashboard 首页                                                                                | JT/T 808 编解码调试                                                                          |
 |-----------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------|
 | ![JT/T 808 Dashboard 首页](docs/src/.vuepress/public/img/readme/jt-808-docker-quickstart.png) | ![Dashboard 编解码调试界面](docs/src/.vuepress/public/img/readme/jt-808-dashboard-debug.png) |
@@ -138,7 +140,7 @@ docker run -it --rm \
 | 示例                     | 入口                                                                                                                                                                                                                                                      |
 |--------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | JT/T 808 服务端（Maven） | [jt-808-quick-start](https://github.com/iotplanet/jt-808-quick-start)                                                                                                                                                                                     |
-| 带存储的 JT/T 808 服务端 | [WebFlux 非阻塞版](quick-start/jt/jt-808-server-quick-start-with-storage-nonblocking/README.md) · [Spring MVC 阻塞版](quick-start/jt/jt-808-server-quick-start-with-storage-blocking/README.md)。两版都演示 ClickHouse、MySQL、PostgreSQL 和 MinIO 的集成 |
+| 带存储的 JT/T 808 服务端 | [WebFlux 非阻塞版](quick-start/jt/jt-808-server-quick-start-with-storage-nonblocking/README.md) · [Spring MVC 阻塞版](quick-start/jt/jt-808-server-quick-start-with-storage-blocking/README.md) · [Compose 启动与验证](quick-start/jt/jt-808-server-quick-start-with-storage/README.md) |
 | 自定义协议编解码         | [国内站点](https://iotplanet.top/xtream-codec/guide/core/samples/custom-protocol-sample-01/protocol.html) · [GitHub Pages](https://hylexus.github.io/xtream-codec/guide/core/samples/custom-protocol-sample-01/protocol.html)                             |
 | JT/T 808 报文编解码      | [国内站点](https://iotplanet.top/xtream-codec/guide/core/samples/custom-protocol-sample-02/protocol.html) · [GitHub Pages](https://hylexus.github.io/xtream-codec/guide/core/samples/custom-protocol-sample-02/protocol.html)                             |
 
@@ -185,12 +187,12 @@ Reactor Netty 和 xtream-codec 的服务端组件负责 TCP/UDP 连接及数据�
 │         └── jt-808-server-spring-boot-starter-reactive  ## JT/T 808 扩展
 ├── quick-start   ## quick-start 示例
 │     └── jt      ## JT/T 示例
-│         ├── jt-808-attachment-server-quick-start-blocking           ## JT/T 808 附件服务器服务端示例(不带 dashboard)
-│         ├── jt-808-attachment-server-quick-start-nonblocking        ## JT/T 808 附件服务器服务端示例(不带 dashboard)
+│         ├── jt-808-attachment-server-quick-start-blocking           ## JT/T 808 附件服务阻塞版（本地文件）
+│         ├── jt-808-attachment-server-quick-start-nonblocking        ## JT/T 808 附件服务非阻塞版（本地文件）
 │         ├── jt-808-server-quick-start                               ## JT/T 808 服务端示例(不带 dashboard)
 │         ├── jt-808-server-quick-start-with-dashboard                ## JT/T 808 服务端示例(带 dashboard)
-│         ├── jt-808-server-quick-start-with-storage-blocking         ## JT/T 808 服务端[阻塞版-SpringMvc]示例(带 存储:clickhouse,mysql,postgres,minio)
-│         └── jt-808-server-quick-start-with-storage-nonblocking      ## JT/T 808 服务端[非阻塞版-WebFlux]示例(带 存储:clickhouse,mysql,postgres,minio)
+│         ├── jt-808-server-quick-start-with-storage-blocking         ## JT/T 808 服务端阻塞版（Spring MVC、MySQL、RustFS）
+│         └── jt-808-server-quick-start-with-storage-nonblocking      ## JT/T 808 服务端非阻塞版（WebFlux、MySQL、RustFS）
 ├── debug         ## 调试专用(不用理会)
 │     ├── jt      ## JT/T 示例(不用理会)
 │     │   └── jt-808-server-spring-boot-starter-reactive-debug   ## JT/T 808 服务端调试(不用理会)

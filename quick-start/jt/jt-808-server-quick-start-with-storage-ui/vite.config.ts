@@ -10,12 +10,7 @@ export default defineConfig({
     server: {
         host: '0.0.0.0',
         proxy: {
-            // "/api/jt-808-quick-start-with-storage": {
-            //     target: "http://localhost:8080",
-            //     changeOrigin: true,
-            //     // rewrite: (path) => path.replace(/^\/api/, "/api/v1"),
-            //     rewrite: (path) => path,
-            // },
+            '/dashboard-ui': 'http://localhost:8888',
             '/dashboard-api': 'http://localhost:8888',
             '/api/jt-808-quick-start-with-storage': 'http://localhost:8888',
         },

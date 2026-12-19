@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import {isAxiosError} from 'axios'
+import {ElMessage} from 'element-plus'
 import {onMounted, reactive} from 'vue'
 import {Command8104Response, TerminalVo} from "../types/model.ts";
 import {requestSendCommand8104, requestTerminalList} from "../api/terminal-api.ts";
@@ -8,7 +10,7 @@ interface PageState {
   total: number,
   tableDataLoading: boolean,
   query: {
-    page: number,
+    pageNumber: number,
     pageSize: number,
     keyword?: string,
     protocolVersion?: string,
@@ -21,7 +23,7 @@ const pageState = reactive<PageState>({
   total: 0,
   tableDataLoading: false,
   query: {
-    page: 1,
+    pageNumber: 1,
     pageSize: 5,
     keyword: undefined,
     protocolVersion: "",
@@ -45,8 +47,16 @@ const loadData = async () => {
 }
 const sendCommand8104 = async (sessionId: string) => {
   command8104State.loading = true
-  command8104State.data = await requestSendCommand8104({sessionId, timeout: command8104State.timeout});
-  command8104State.loading = false
+  command8104State.data = undefined
+  try {
+    command8104State.data = await requestSendCommand8104({sessionId, timeout: command8104State.timeout})
+  } catch (error) {
+    ElMessage.error(isAxiosError(error) && error.response?.status === 504
+        ? '等待终端参数应答超时'
+        : '查询失败，请检查终端连接')
+  } finally {
+    command8104State.loading = false
+  }
 }
 onMounted(async () => {
   await loadData()
@@ -120,7 +130,7 @@ onMounted(async () => {
       <el-card>
         <el-pagination
             :total="pageState.total"
-            :current-page="pageState.query.page"
+            :current-page="pageState.query.pageNumber"
             :default-page-size="3"
             :page-size="pageState.query.pageSize"
             :page-sizes="[5,10,20,30,50,100]"
@@ -131,7 +141,7 @@ onMounted(async () => {
           await loadData();
         }"
             @current-change="async (val:number)=> {
-          pageState.query.page = val;
+          pageState.query.pageNumber = val;
           await loadData();
         }"
         />

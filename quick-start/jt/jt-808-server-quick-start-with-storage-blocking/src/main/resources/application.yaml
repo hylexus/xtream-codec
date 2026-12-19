@@ -14,11 +14,92 @@
 # limitations under the License.
 #
 
+# 从 IDE 启动时，默认连接本机的 MySQL 和 RustFS，示例凭据仅供本地演示。
+# 使用 Compose 启动应用时，Compose 会通过环境变量将连接地址改为容器网络中的服务名。
 spring:
   application:
     name: jt-808-server-quick-start-with-storage-blocking
-  profiles:
-    active: docker_compose
-  mvc:
-    async:
-      request-timeout: 10s
+  main:
+    web-application-type: servlet
+  web:
+    resources:
+      # 示例首页的静态资源目录。源码构建默认跳过前端打包，开发时可按 README 单独启动 UI。
+      static-locations: classpath:/static/quickstart-ui/
+  # 为 Spring Boot 启用虚拟线程。JT/T 808 消息处理使用的调度器在下方 jt808-server.schedulers 中单独配置。
+  threads:
+    virtual:
+      enabled: true
+  # 阻塞版通过 JDBC 连接 MySQL，连接地址以 jdbc:mysql:// 开头。
+  datasource:
+    url: ${MYSQL_JDBC_URL:jdbc:mysql://localhost:3306/jt_808?allowPublicKeyRetrieval=true}
+    username: ${MYSQL_USERNAME:jt}
+    password: ${MYSQL_PASSWORD:jt808-demo}
+
+mybatis:
+  # Mapper 接口对应的 SQL 文件位于 src/main/resources/mapper 目录。
+  mapper-locations: classpath:mapper/*.xml
+  configuration:
+    # 例如将查询结果中的 alarm_time 映射到实体的 alarmTime 属性。
+    map-underscore-to-camel-case: true
+
+server:
+  # 浏览器和 HTTP 接口使用此端口。终端接入端口见下方 jt808-server。
+  port: 8888
+
+demo:
+  s3:
+    # 应用通过 RustFS 的 S3 接口读写附件。9000 是 API 端口，9001 是浏览器控制台端口。
+    endpoint: ${S3_ENDPOINT:http://localhost:9000}
+    region: us-east-1
+    # ObjectStorageService 启动时检查存储桶，桶不存在时自动创建。
+    bucket: jt-attachment
+    access-key: ${S3_ACCESS_KEY:jt808-demo}
+    secret-key: ${S3_SECRET_KEY:jt808-local-secret}
+  attachment:
+    # LocationService 通过 0x9208 将此 IP 下发给终端。本机运行 demo.py 可用默认值。
+    # 真机接入时，将 ATTACHMENT_SERVER_IP 设为终端可达的服务器 IP，不能填监听地址 0.0.0.0。
+    server-ip: ${ATTACHMENT_SERVER_IP:127.0.0.1}
+    # AttachmentFileService 先在此目录组装分片，确认文件完整后再上传到 RustFS。
+    temporary-directory: ${java.io.tmpdir}/jt808-attachments
+
+jt808-server:
+  enabled: true
+  features:
+    dashboard:
+      enabled: true
+      # 保留 / 给示例首页，Dashboard 从 /dashboard-ui/ 访问。
+      redirect-root-to-base-path: false
+  # 指令服务处理注册、鉴权、心跳和位置上报。demo.py 默认连接 TCP 3927 发送心跳。
+  instruction-server:
+    tcp-server:
+      enabled: true
+      host: 0.0.0.0
+      port: 3927
+      # 单帧指令的长度上限，单位为字节。附件文件大小不受此项限制。
+      max-instruction-frame-length: 2048
+    udp-server:
+      enabled: true
+      host: 0.0.0.0
+      port: 3721
+  # 附件服务单独接收报警附件。以下 TCP 和 UDP 端口也会随 0x9208 下发，需确保终端能访问对应端口。
+  attachment-server:
+    tcp-server:
+      enabled: true
+      host: 0.0.0.0
+      port: 3824
+    udp-server:
+      enabled: true
+      host: 0.0.0.0
+      port: 3618
+  schedulers:
+    # 仅在 jt808-server.features.request-dispatcher-scheduler.enabled=true 时启用请求分发调度器。
+    request-dispatcher:
+      type: virtual
+    # 框架默认按方法的返回类型选择调度器。返回 Publisher（如 Mono、Flux）走非阻塞处理器，其余走阻塞处理器。
+    non-blocking-handler:
+      type: virtual
+    blocking-handler:
+      type: virtual
+    # 此处配置事件发布。Jt808TraceLogSubscriber 另用虚拟线程执行 JDBC 写入。
+    event-publisher:
+      type: virtual

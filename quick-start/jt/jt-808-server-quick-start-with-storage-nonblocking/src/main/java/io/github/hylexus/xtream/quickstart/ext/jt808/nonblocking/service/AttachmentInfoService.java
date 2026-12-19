@@ -16,15 +16,48 @@
 
 package io.github.hylexus.xtream.quickstart.ext.jt808.nonblocking.service;
 
+import io.github.hylexus.xtream.codec.base.web.domain.dto.PageableDto;
 import io.github.hylexus.xtream.codec.base.web.domain.vo.PageableVo;
 import io.github.hylexus.xtream.codec.ext.jt808.builtin.messages.ext.BuiltinMessage1210;
-import io.github.hylexus.xtream.quickstart.ext.jt808.nonblocking.domain.dto.Jt808AlarmAttachmentInfoDto;
+import io.github.hylexus.xtream.quickstart.ext.jt808.nonblocking.domain.converter.Jt808EntityConverter;
+import io.github.hylexus.xtream.quickstart.ext.jt808.nonblocking.domain.entity.Jt808AlarmAttachmentInfoEntity;
 import io.github.hylexus.xtream.quickstart.ext.jt808.nonblocking.domain.vo.Jt808AlarmAttachmentInfoVo;
+import io.github.hylexus.xtream.quickstart.ext.jt808.nonblocking.mapper.Jt808AlarmAttachmentInfoMapper;
+import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 
-public interface AttachmentInfoService {
+import java.util.List;
 
-    Mono<Boolean> saveAlarmInfo(String terminalId, String filePath, BuiltinMessage1210.AttachmentItem attachmentItem);
+/**
+ * @author hylexus
+ */
+@Service
+public class AttachmentInfoService {
+    private final Jt808AlarmAttachmentInfoMapper mapper;
 
-    Mono<PageableVo<Jt808AlarmAttachmentInfoVo>> listAlarmAttachmentInfo(Jt808AlarmAttachmentInfoDto dto);
+    public AttachmentInfoService(Jt808AlarmAttachmentInfoMapper mapper) {
+        this.mapper = mapper;
+    }
+
+    public Mono<Void> saveAlarmInfo(String terminalId, String filePath, BuiltinMessage1210.AttachmentItem attachmentItem) {
+        final Jt808AlarmAttachmentInfoEntity entity = Jt808EntityConverter.toAlarmInfoEntity(terminalId, filePath, attachmentItem);
+        return this.mapper.insert(entity);
+    }
+
+    public Mono<PageableVo<Jt808AlarmAttachmentInfoVo>> listAlarmAttachmentInfo(PageableDto dto) {
+        return this.mapper.count(dto).flatMap(total -> {
+            if (total <= 0) {
+                return Mono.just(PageableVo.empty());
+            }
+            return this.mapper.list(dto).collectList().map(list -> {
+                final List<Jt808AlarmAttachmentInfoVo> records = list.stream().map(entity -> {
+                    final Jt808AlarmAttachmentInfoVo vo = Jt808EntityConverter.armInfoEntityToVo(entity);
+                    vo.setPreviewUrl("/api/jt-808-quick-start-with-storage/v1/data-query/attachment-info/" + entity.getId() + "/preview");
+                    return vo;
+                }).toList();
+                return PageableVo.of(total, records);
+            });
+        });
+    }
+
 }

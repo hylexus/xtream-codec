@@ -16,16 +16,45 @@
 
 package io.github.hylexus.xtream.quickstart.ext.jt808.withstorage.blocking.service;
 
-import jakarta.annotation.Nullable;
+import io.github.hylexus.xtream.quickstart.ext.jt808.withstorage.blocking.configuration.S3Configuration;
+import io.github.hylexus.xtream.quickstart.ext.jt808.withstorage.blocking.utils.ContentTypeDetector;
+import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.stereotype.Service;
+import software.amazon.awssdk.core.ResponseInputStream;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.GetObjectResponse;
+import software.amazon.awssdk.services.s3.model.S3Exception;
 
-public interface ObjectStorageService {
+import java.nio.file.Path;
 
-    boolean bucketExists(String bucketName);
+@Service
+@RequiredArgsConstructor
+public class ObjectStorageService implements ApplicationRunner {
+    private final S3Client client;
+    private final S3Configuration.Settings settings;
 
-    boolean makeBucket(String bucketName);
+    @Override
+    public void run(ApplicationArguments args) {
+        // 仅在应用启动时等待私有桶就绪
+        try {
+            this.client.headBucket(b -> b.bucket(this.settings.bucket()));
+        } catch (S3Exception ex) {
+            if (ex.statusCode() != 404) {
+                throw ex;
+            }
+            this.client.createBucket(b -> b.bucket(this.settings.bucket()));
+        }
+    }
 
-    boolean makeBucketAccessibleWithAnonymous(String bucketName);
+    public void upload(Path file, String key, String fileName) {
+        final String type = ContentTypeDetector.detectContentType(fileName);
+        this.client.putObject(b -> b.bucket(this.settings.bucket()).key(key).contentType(type), file);
+    }
 
-    void uploadFile(String bucketName, String localFilePath, @Nullable String objectName, @Nullable String contentType);
-
+    public ResponseInputStream<GetObjectResponse> read(String key, @Nullable String range) {
+        return this.client.getObject(b -> b.bucket(this.settings.bucket()).key(key).range(range));
+    }
 }

@@ -21,8 +21,6 @@ import io.github.hylexus.xtream.quickstart.ext.jt808.withstorage.blocking.domain
 import io.github.hylexus.xtream.quickstart.ext.jt808.withstorage.blocking.domain.entity.Jt808RequestTraceLogEntity;
 import io.github.hylexus.xtream.quickstart.ext.jt808.withstorage.blocking.domain.entity.Jt808ResponseTraceLogEntity;
 import io.github.hylexus.xtream.quickstart.ext.jt808.withstorage.blocking.domain.event.Jt808EventPayloads;
-import io.github.hylexus.xtream.quickstart.ext.jt808.withstorage.blocking.domain.values.Jt808NetType;
-import io.github.hylexus.xtream.quickstart.ext.jt808.withstorage.blocking.domain.values.Jt808Version;
 import io.github.hylexus.xtream.quickstart.ext.jt808.withstorage.blocking.domain.vo.Jt808AlarmAttachmentInfoVo;
 import io.github.hylexus.xtream.quickstart.ext.jt808.withstorage.blocking.domain.vo.Jt808TraceLogVo;
 
@@ -41,11 +39,11 @@ public class Jt808EntityConverter {
                 .setRequestId(event.requestId())
                 .setId(UUID.randomUUID().toString())
                 .setReceivedAt(event.receiveTime())
-                .setNetType(Jt808NetType.fromName(event.netType().name()))
+                .setNetType(event.netType().name())
                 .setTraceId(event.traceId())
                 .setTerminalId(event.terminalId())
                 .setMessageId(event.messageId())
-                .setVersion(Jt808Version.fromValue(event.version().versionValue()))
+                .setVersion(event.version().versionValue())
                 .setFlowId(event.flowId())
                 .setMessageBodyLength(event.messageBodyLength())
                 .setMessageBodyProperty(event.messageBodyProperty())
@@ -53,7 +51,6 @@ public class Jt808EntityConverter {
                 .setCurrentPackageNo(event.currentPackage())
                 .setSubpackage(event.isSubPackage())
                 .setRawHex(event.rawHexString())
-                .setEscapedHex(event.rawHexString())
                 .setCreatedAt(LocalDateTime.now());
     }
 
@@ -62,7 +59,7 @@ public class Jt808EntityConverter {
                 .setRequestId(event.requestId())
                 .setId(UUID.randomUUID().toString())
                 .setSentAt(event.sentAt())
-                .setNetType(Jt808NetType.fromName(event.netType().name()))
+                .setNetType(event.netType().name())
                 .setTraceId(event.traceId())
                 .setTerminalId(event.terminalId())
                 .setEscapedHex(event.hexString())

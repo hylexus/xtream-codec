@@ -17,8 +17,6 @@
 package io.github.hylexus.xtream.quickstart.ext.jt808.withstorage.blocking.domain.entity;
 
 import io.github.hylexus.xtream.codec.ext.jt808.spec.Jt808Request;
-import io.github.hylexus.xtream.quickstart.ext.jt808.withstorage.blocking.domain.values.Jt808NetType;
-import io.github.hylexus.xtream.quickstart.ext.jt808.withstorage.blocking.domain.values.Jt808Version;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
@@ -47,8 +45,7 @@ public class Jt808RequestTraceLogEntity {
     /**
      * 网络类型: TCP/UDP
      */
-    // @TypeHandler(Jt808NetTypeHandlerAdapter.class)
-    private Jt808NetType netType;
+    private String netType;
 
     /**
      * @see Jt808Request#traceId()
@@ -68,8 +65,7 @@ public class Jt808RequestTraceLogEntity {
     /**
      * 版本号 2013/2019
      */
-    // @TypeHandler(Jt808VersionHandlerAdapter.class)
-    private Jt808Version version;
+    private int version;
 
     /**
      * 流水号
@@ -105,11 +101,6 @@ public class Jt808RequestTraceLogEntity {
      * 原始报文对应的十六进制字符串
      */
     private String rawHex;
-
-    /**
-     * 转义之后的报文对应的十六进制字符串
-     */
-    private String escapedHex;
 
     /**
      * 数据写入时间

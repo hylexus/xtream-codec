@@ -44,8 +44,10 @@ public class LocationMessageHandlerQuickStartWithStorage {
             Jt808Session session,
             Jt808RequestEntity<BuiltinMessage0200> requestEntity) {
         log.info("0x0200: {}", requestEntity);
-        final byte result = this.locationService.processLocationMessage(session, requestEntity.getBody());
-        return ServerCommonReplyMessage.of(requestEntity, result);
+        // 独立下发 0x9208。定位应答可以立即返回，指令发送失败由订阅者单独记录。
+        this.locationService.sendAlarmCommands(session, requestEntity.getBody())
+                .subscribe(null, error -> log.warn("附件上传指令下发失败，终端={}", session.terminalId(), error));
+        return ServerCommonReplyMessage.success(requestEntity);
     }
 
 }

@@ -23,7 +23,10 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 public class Jt808ServerQuickStartWithStorageBlockingApp {
 
     /**
-     * 测试报文:
+     * 启动后，在共用示例目录执行 {@code python3 demo.py} 发送心跳。
+     * 可在 {@link io.github.hylexus.xtream.quickstart.ext.jt808.withstorage.blocking.handler.Jt808QuickStartRequestHandler#processMessage0002 processMessage0002} 打断点，观察平台如何应答。
+     * <p>
+     * 下面是另一条可用于调试的定位报文（0x0200）。
      * <p>
      * 7e02004086010000000001893094655200E4000000000000000101D907F2073D336C000000000000211124114808010400000026030200003001153101002504000000001404000000011504000000FA160400000000170200001803000000EA10FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF02020000EF0400000000F31B017118000000000000000000000000000000000000000000000000567e
      */

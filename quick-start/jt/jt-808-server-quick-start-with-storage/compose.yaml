@@ -1,0 +1,144 @@
+# Docker Compose 2.23.1+。在同目录的 .env 设置 COMPOSE_PROFILES=blocking 或 nonblocking。
+# 不设置时仅启动 MySQL 和 RustFS。切换前先执行 docker compose down。
+name: jt-808-server-quick-start-with-storage
+
+# 两个应用共用的容器配置
+x-app: &app
+  depends_on:
+    mysql:
+      condition: service_healthy
+    rustfs:
+      condition: service_healthy
+  ports:
+    - "127.0.0.1:8888:8888"
+    - "3927:3927"
+    - "3721:3721/udp"
+    - "3824:3824"
+    - "3618:3618/udp"
+
+# 两个应用共用的环境变量
+x-app-env: &app-env
+  MYSQL_USERNAME: ${MYSQL_USERNAME:-jt}
+  MYSQL_PASSWORD: ${MYSQL_PASSWORD:-jt808-demo}
+  S3_ENDPOINT: http://rustfs:9000
+  S3_ACCESS_KEY: ${S3_ACCESS_KEY:-jt808-demo}
+  S3_SECRET_KEY: ${S3_SECRET_KEY:-jt808-local-secret}
+  ATTACHMENT_SERVER_IP: ${ATTACHMENT_SERVER_IP:-127.0.0.1}
+
+services:
+  mysql:
+    image: mysql:9.7.2
+    environment:
+      MYSQL_DATABASE: jt_808
+      MYSQL_USER: ${MYSQL_USERNAME:-jt}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-jt808-demo}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-jt808-local-root}
+      TZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    configs:
+      - source: mysql-schema
+        target: /docker-entrypoint-initdb.d/schema.sql
+    healthcheck:
+      test: ["CMD-SHELL", 'MYSQL_PWD="$$MYSQL_PASSWORD" mysql -h127.0.0.1 -u"$$MYSQL_USER" jt_808 -e "SELECT 1 FROM jt_808_alarm_attachment_info LIMIT 1"']
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  rustfs:
+    image: rustfs/rustfs:1.0.7
+    environment:
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:-jt808-demo}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:-jt808-local-secret}
+      RUSTFS_CONSOLE_ENABLE: "true"
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - rustfs-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/health"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  # 阻塞版 JT/T 808 服务端（Spring MVC + MyBatis-MP + JDBC）
+  server-blocking:
+    <<: *app
+    profiles: [blocking]
+    image: ${JT808_IMAGE_PREFIX:-registry.cn-hangzhou.aliyuncs.com/xtream-codec}/jt-808-server-quick-start-with-storage-blocking:${JT808_IMAGE_TAG:-0.11.0}
+    environment:
+      <<: *app-env
+      MYSQL_JDBC_URL: jdbc:mysql://mysql:3306/jt_808?allowPublicKeyRetrieval=true
+
+  # 非阻塞版 JT/T 808 服务端（WebFlux + MyBatis + R2DBC）
+  server-nonblocking:
+    <<: *app
+    profiles: [nonblocking]
+    image: ${JT808_IMAGE_PREFIX:-registry.cn-hangzhou.aliyuncs.com/xtream-codec}/jt-808-server-quick-start-with-storage-nonblocking:${JT808_IMAGE_TAG:-0.11.0}
+    environment:
+      <<: *app-env
+      MYSQL_R2DBC_URL: r2dbc:mysql://mysql:3306/jt_808?allowPublicKeyRetrieval=true
+
+volumes:
+  mysql-data:
+  rustfs-data:
+
+# MySQL 仅在首次初始化数据卷时执行建表脚本。
+configs:
+  mysql-schema:
+    content: |
+      create database if not exists jt_808 default charset utf8mb4;
+      use jt_808;
+      create table if not exists jt_808_request_trace_log
+      (
+          id                    varchar(36) not null comment '唯一标识'
+              primary key,
+          request_id            varchar(64) comment '请求标识',
+          received_at           datetime    null comment '收到报文的时间',
+          net_type              varchar(8) comment '网络类型 TCP 或 UDP',
+          trace_id              varchar(36) null comment '跟踪标识',
+          terminal_id           varchar(36) null comment '终端手机号',
+          message_id            int         null comment '消息ID',
+          version               int         null comment '协议版本号',
+          flow_id               int         null comment '流水号',
+          message_body_length   int         null comment '消息体长度',
+          message_body_property int         null comment '消息体属性',
+          total_package         int         null comment '总包数',
+          current_package_no    int         null comment '当前包序号',
+          is_subpackage         tinyint(1)  null comment '是否是子包',
+          raw_hex               text        null comment '线上请求报文 HEX',
+          created_at            datetime    null comment '数据插入时间'
+      );
+
+      create table if not exists jt_808_response_trace_log
+      (
+          id          varchar(36) not null comment '唯一标识'
+              primary key,
+          request_id  varchar(64) null comment '请求标识',
+          sent_at     DATETIME comment '报文发送时间',
+          net_type    varchar(8) comment '网络类型 TCP 或 UDP',
+          trace_id    varchar(36) null comment '跟踪标识',
+          terminal_id varchar(36) null comment '终端手机号',
+          escaped_hex text        null comment '转义之后的报文',
+          created_at  datetime    null comment '数据插入时间'
+      );
+
+      create table if not exists jt_808_alarm_attachment_info
+      (
+          id               varchar(36) comment '唯一标识' primary key,
+          terminal_id      varchar(36) comment '终端手机号',
+          alarm_no         varchar(64) comment '平台分配的报警唯一编号',
+          alarm_time       datetime comment '报警时间',
+          attachment_count int comment '报警附件数量',
+          file_name        varchar(256) comment '文件名称',
+          file_type        int comment '文件类型 PICTURE=0,AUDIO=1,VIDEO=2,TEXT=3,OTHERS=4',
+          file_size        bigint comment '文件大小',
+          file_path        varchar(256) comment '私有桶中的对象键',
+          alarm_sequence   int comment '同一时间点报警的序号，从0循环累加',
+          client_id        varchar(64) comment '终端 ID 7个字节，由大写字母和数字组成',
+          created_at       DATETIME comment '数据插入时间'
+      );

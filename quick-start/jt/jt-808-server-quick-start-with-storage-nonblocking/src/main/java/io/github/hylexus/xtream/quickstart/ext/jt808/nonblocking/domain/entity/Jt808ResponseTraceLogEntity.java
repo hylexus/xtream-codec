@@ -17,7 +17,6 @@
 package io.github.hylexus.xtream.quickstart.ext.jt808.nonblocking.domain.entity;
 
 import io.github.hylexus.xtream.codec.ext.jt808.spec.Jt808Request;
-import io.github.hylexus.xtream.quickstart.ext.jt808.nonblocking.domain.values.Jt808NetType;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
@@ -46,7 +45,7 @@ public class Jt808ResponseTraceLogEntity {
     /**
      * 网络类型: TCP/UDP
      */
-    private Jt808NetType netType;
+    private String netType;
 
     /**
      * @see Jt808Request#traceId()

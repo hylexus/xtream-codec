@@ -30,13 +30,17 @@ import java.time.LocalDateTime;
  */
 public class Jt808EventPayloads {
 
+    public interface TraceEvent {
+        String requestId();
+    }
+
     /**
      * 收到 JT808 请求
      */
     public record Jt808ReceiveEvent(
-            // 同一个网络包确保唯一
+            // 每个分包有独立的 requestId，查询时用它关联该包的应答。
             String requestId,
-            // 同一个请求确保唯一
+            // 同一条消息的多个分包共享 traceId，便于追踪整条消息。
             String traceId,
             // 收到请求的时间
             LocalDateTime receiveTime,
@@ -50,19 +54,19 @@ public class Jt808EventPayloads {
             int messageId,
             // 消息体属性 WORD(16)
             int messageBodyProperty,
-            // 未转义前的报文
+            // 线上报文，保留转义字节
             String rawHexString,
             // 下面都是冗余属性
             // 协议版本号
             Jt808ProtocolVersion version,
-            // 收否是子包
+            // 是否为子包
             boolean isSubPackage,
             // 消息体长度
             int messageBodyLength,
             // 总包数
             int totalPackage,
             // 当前包序号
-            int currentPackage) {
+            int currentPackage) implements TraceEvent {
 
         public static Jt808ReceiveEvent fromRequest(ByteBuf rawPayload, Jt808Request request, LocalDateTime receiveTime) {
             final Jt808RequestHeader header = request.header();
@@ -81,7 +85,8 @@ public class Jt808EventPayloads {
                     header.flowId(),
                     header.messageId(),
                     header.messageBodyProps().intValue(),
-                    "7e" + FormatUtils.toHexString(rawPayload) + "7e",
+                    // 普通帧需补回拆帧时去掉的首尾 0x7e，苏标附件码流没有这两个标识字节。
+                    request.messageId() == 0x30316364 ? FormatUtils.toHexString(rawPayload) : "7e" + FormatUtils.toHexString(rawPayload) + "7e",
                     header.version(),
                     header.messageBodyProps().hasSubPackage(),
                     header.messageBodyLength(),
@@ -101,7 +106,7 @@ public class Jt808EventPayloads {
             // 终端手机号
             String terminalId,
             String hexString,
-            LocalDateTime sentAt) {
+            LocalDateTime sentAt) implements TraceEvent {
 
         public static Jt808SendEvent of(Jt808Request request, ByteBuf response, LocalDateTime sentAt) {
             return new Jt808SendEvent(

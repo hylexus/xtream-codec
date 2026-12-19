@@ -10,7 +10,7 @@ export const fileTypeDescriptor = (type: number) => {
         case 1:
             return {type: 'warning', text: '音频'}
         case 2:
-            return {type: 'success', text: '音频'}
+            return {type: 'success', text: '视频'}
         case 3:
             return {type: 'danger', text: '文本'}
         default:

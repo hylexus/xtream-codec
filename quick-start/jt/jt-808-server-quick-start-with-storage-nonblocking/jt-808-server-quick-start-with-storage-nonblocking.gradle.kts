@@ -29,16 +29,14 @@ dependencies {
     api("org.apache.commons:commons-lang3")
 
     api("io.asyncer:r2dbc-mysql")
-    api("org.postgresql:r2dbc-postgresql")
-    api("com.clickhouse:clickhouse-client")
-    api("com.clickhouse:clickhouse-r2dbc")
     // endregion r2dbc
 
     // 对象存储
-    api("io.minio:minio")
+    implementation("software.amazon.awssdk:s3")
+
+    testImplementation("org.springframework.boot:spring-boot-starter-test")
 }
 
-// ./gradlew clean build -P xtream.frontend.build.jt-808-server-quick-start-with-storage-ui.enabled=true
 xtreamCodecFrontendBuild {
     enabled.set(xtreamConfig.buildJt808QuickstartUi)
     group.set("jt808-quickstart")

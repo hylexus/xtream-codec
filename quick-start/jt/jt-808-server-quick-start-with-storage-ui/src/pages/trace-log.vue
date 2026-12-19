@@ -1,66 +1,43 @@
 <script setup lang="ts">
 import {onMounted, reactive} from 'vue'
-import {DatabaseConfig, TraceLogVo} from "../types/model.ts";
-import {requestServerConfig, requestTraceLog} from "../api/demo-query-api.ts";
+import {TraceLogVo} from "../types/model.ts";
+import {requestTraceLog} from "../api/demo-query-api.ts";
 import {jt808VersionTagType, toHexString} from "../utils/common-utils.ts";
 
 interface PageState {
   data: TraceLogVo[],
   total: number,
-  databaseOptions: DatabaseConfig[],
   tableDataLoading: boolean,
   query: {
-    page: number,
-    pageSize: number,
-    st?: string
+    pageNumber: number,
+    pageSize: number
   }
 }
 
 const pageState = reactive<PageState>({
   data: [],
   total: 0,
-  databaseOptions: [],
-  query: {page: 1, pageSize: 10, st: undefined},
+
+  query: {pageNumber: 1, pageSize: 10},
   tableDataLoading: false,
 } as PageState)
 const loadData = async () => {
   pageState.tableDataLoading = true
-  const {data, total} = await requestTraceLog(pageState.query);
-  pageState.tableDataLoading = false
-  pageState.data = data;
-  pageState.total = total;
+  try {
+    const {data, total} = await requestTraceLog(pageState.query)
+    pageState.data = data
+    pageState.total = total
+  } finally {
+    pageState.tableDataLoading = false
+  }
 }
 
-onMounted(async () => {
-  const {database} = await requestServerConfig()
-  pageState.databaseOptions = database
-  if (database.length > 0) {
-    pageState.query.st = database.find(item => item.enabled)?.value
-    if (pageState.query.st) {
-      await loadData()
-    }
-  }
-})
-
+onMounted(loadData)
 </script>
 
 <template>
   <el-card class="my-card">
-    <el-form inline>
-      <el-form-item label="数据源" style="margin-bottom: 0;">
-        <el-radio-group v-model="pageState.query.st"
-                        @change="async ()=>await loadData()">
-          <el-radio-button v-for="(item,index) in pageState.databaseOptions"
-                           :key="index"
-                           :label="item.label"
-                           :value="item.value"
-                           :disabled="!item.enabled"/>
-        </el-radio-group>
-      </el-form-item>
-      <el-form-item style="margin-bottom: 0;">
-        <el-button type="primary" @click="loadData" :disabled="!pageState.query.st">查询</el-button>
-      </el-form-item>
-    </el-form>
+    <el-button type="primary" @click="loadData" :loading="pageState.tableDataLoading">刷新</el-button>
   </el-card>
   <el-card class="my-card">
     <template #header>请求日志</template>
@@ -103,24 +80,25 @@ onMounted(async () => {
         </el-table-column>
         <el-table-column prop="receivedAt" label="接收时间" width="195"/>
         <el-table-column prop="sentAt" label="响应时间" width="195"/>
-        <el-table-column prop="requestHex" label="请求报文(未转义)" width="300" show-overflow-tooltip/>
-        <el-table-column prop="requestHexEscaped" label="请求报文(转义)" width="300" show-overflow-tooltip/>
+        <el-table-column prop="requestHex" label="请求报文 HEX" width="300" show-overflow-tooltip/>
+
         <el-table-column prop="responseHex" label="响应报文" width="300" show-overflow-tooltip/>
       </el-table>
       <el-card>
         <el-pagination
             :total="pageState.total"
-            :current-page="pageState.query.page"
+            :current-page="pageState.query.pageNumber"
             :page-size="pageState.query.pageSize"
             :page-sizes="[10,20,30,50,100]"
             :background="true"
             layout="total, sizes, prev, pager, next, jumper"
             @size-change="async (val:number) => {
-          pageState.query.pageSize = val;
+          pageState.query.pageNumber = 1;
+            pageState.query.pageSize = val;
           await loadData();
         }"
             @current-change="async (val:number)=> {
-          pageState.query.page = val;
+          pageState.query.pageNumber = val;
           await loadData();
         }"
         />

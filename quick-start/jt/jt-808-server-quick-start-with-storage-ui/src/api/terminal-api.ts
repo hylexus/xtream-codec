@@ -8,10 +8,12 @@ export const requestTerminalList = async (query: object): Promise<{ data: Termin
         params: query
     });
 }
-export const requestSendCommand8104 = async (data: object): Promise<Command8104Response> => {
+export const requestSendCommand8104 = async (data: {sessionId: string, timeout: number}): Promise<Command8104Response> => {
     return await request({
         path: 'api/jt-808-quick-start-with-storage/v1/command/8104',
         method: 'POST',
+        // 给服务端返回终端应答超时的提示留出时间
+        timeout: (data.timeout + 5) * 1000,
         data
     });
 }

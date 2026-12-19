@@ -48,7 +48,10 @@ public class Jt808QuickStartRequestHandler {
     }
 
     /**
-     * 终端心跳
+     * 框架按消息 ID 0x0002 找到此方法，将返回的应答体编码为平台通用应答 0x8001。
+     * {@code success(request)} 会把心跳的消息 ID 和流水号填入应答体，终端据此匹配原请求。
+     * <p>
+     * 要看请求和应答如何入库，请从 {@link io.github.hylexus.xtream.quickstart.ext.jt808.nonblocking.pubsub.EventBasedJt808RequestLifecycleListener 生命周期监听器} 开始。
      */
     @Jt808RequestHandlerMapping(messageIds = 0x0002)
     @Jt808ResponseBody(messageId = 0x8001)
@@ -64,26 +67,29 @@ public class Jt808QuickStartRequestHandler {
     @Jt808RequestHandlerMapping(messageIds = 0x0001)
     public Mono<Void> processMessage0001(Jt808Request request, @Jt808RequestBody BuiltinMessage0001 requestBody) {
         log.info("receive message [0x0001-{}]: {}", request.header().version(), requestBody);
+        // 0x0001 是通用应答，原指令的消息 ID 和流水号都在应答体中。
         final Jt808CommandSender.Jt808CommandKey commandKey = Jt808CommandSender.Jt808CommandKey.of(
                 request.terminalId(),
                 requestBody.getServerMessageId(),
                 requestBody.getServerFlowId()
         );
-        // 可能有下发的指令等待回复，这里写入回复信息
-        // FIXME: 这里只是个示例 看你情况修改
         this.jt808CommandSender.setClientResponse(commandKey, requestBody);
         return Mono.empty();
     }
 
+    /**
+     * 对应 {@link io.github.hylexus.xtream.quickstart.ext.jt808.nonblocking.controller.DemoCommandController#command8104 查询终端参数}。
+     * 用终端号、应答消息 ID（0x0104）和原指令流水号找到等待结果的 HTTP 请求。
+     */
     @Jt808RequestHandlerMapping(messageIds = 0x0104)
     public Mono<ServerCommonReplyMessage> processMessage0104(Jt808Request request, @Jt808RequestBody BuiltinMessage0104Sample2 requestBody) {
         log.info("receive message [0x0104-{}]: {}", request.header().version(), requestBody);
+        // 应答体中的流水号来自平台下发的 0x8104，消息头中的流水号由终端另行分配。
         final Jt808CommandSender.Jt808CommandKey commandKey = Jt808CommandSender.Jt808CommandKey.of(
                 request.terminalId(),
                 request.messageId(),
                 requestBody.getFlowId()
         );
-        // FIXME: 这里只是个示例 看你情况修改
         this.jt808CommandSender.setClientResponse(commandKey, requestBody);
         return Mono.just(ServerCommonReplyMessage.success(request));
     }
@@ -102,7 +108,7 @@ public class Jt808QuickStartRequestHandler {
     }
 
     /**
-     * 终端鉴权(V2019)
+     * 示例直接回复鉴权成功。实际接入时，应校验终端号与注册时签发的鉴权码是否匹配。
      */
     @Jt808RequestHandlerMapping(messageIds = 0x0102, versions = Jt808ProtocolVersion.AUTO_DETECTION)
     @Jt808ResponseBody(messageId = 0x8001)
