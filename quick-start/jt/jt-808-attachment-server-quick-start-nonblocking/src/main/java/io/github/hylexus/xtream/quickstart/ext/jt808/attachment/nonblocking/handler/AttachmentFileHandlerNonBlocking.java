@@ -38,6 +38,9 @@ import java.util.List;
 
 /**
  * 苏标附件服务处理器
+ * <p>
+ * 校验通过并保留本地文件后，才对 0x1212 回复 0x9212 成功。分片没收齐时回复 0x9212 要求终端补传缺失的区间，
+ * 终端补传后再发 0x1212。校验失败时不回复，终端超时后可以重发 0x1212。
  *
  * @author hylexus
  */
@@ -46,6 +49,8 @@ import java.util.List;
 @ReferencedByDocs("ext/jt/jt808/extension/jiangsu.md")
 public class AttachmentFileHandlerNonBlocking {
     private static final Logger log = LoggerFactory.getLogger(AttachmentFileHandlerNonBlocking.class);
+    // 0x9212 的补传数据包数量只有一个字节，一次最多要求补传 255 个区间。
+    private static final int MAX_RETRANSMIT_ITEMS = 255;
     private final AttachmentFileServiceNonblocking files;
 
     public AttachmentFileHandlerNonBlocking(AttachmentFileServiceNonblocking files) {
@@ -95,16 +100,32 @@ public class AttachmentFileHandlerNonBlocking {
         final BuiltinMessage1212 body = request.getBody();
         // 0x1212 表示终端已发送完毕。校验通过并保留本地文件后，才回复 0x9212 成功。
         return this.files.finish(session.terminalId(), body)
-                .then(Mono.fromSupplier(() -> new BuiltinMessage9212()
-                        .setFileName(body.getFileName())
-                        .setFileType(body.getFileType())
-                        .setUploadResult((short) 0)
-                        .setPackageCountToReTransmit((short) 0)
-                        .setRetransmitItemList(List.of()))
-                )
+                .map(gaps -> gaps.isEmpty() ? completed(body) : retransmit(body, gaps))
                 .onErrorResume(ex -> {
                     log.error("[0x1212] 完成附件失败，终端={}，文件={}", session.terminalId(), body.getFileName(), ex);
                     return Mono.empty();
                 });
+    }
+
+    // 超出上限的区间留到终端补传后再次发送 0x1212 时继续要求。
+    private static BuiltinMessage9212 retransmit(BuiltinMessage1212 body, List<AttachmentFileServiceNonblocking.Gap> gaps) {
+        final var items = gaps.size() > MAX_RETRANSMIT_ITEMS ? gaps.subList(0, MAX_RETRANSMIT_ITEMS) : gaps;
+        return new BuiltinMessage9212()
+                .setFileName(body.getFileName())
+                .setFileType(body.getFileType())
+                .setUploadResult((short) 1)
+                .setPackageCountToReTransmit((short) items.size())
+                .setRetransmitItemList(items.stream()
+                        .map(gap -> new BuiltinMessage9212.RetransmitItem().setDataOffset(gap.offset()).setDataLength(gap.length()))
+                        .toList());
+    }
+
+    private static BuiltinMessage9212 completed(BuiltinMessage1212 body) {
+        return new BuiltinMessage9212()
+                .setFileName(body.getFileName())
+                .setFileType(body.getFileType())
+                .setUploadResult((short) 0)
+                .setPackageCountToReTransmit((short) 0)
+                .setRetransmitItemList(List.of());
     }
 }

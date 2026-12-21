@@ -36,6 +36,9 @@ import java.time.LocalDateTime;
  */
 @Component
 public class EventBasedJt808RequestLifecycleListener implements Jt808RequestLifecycleListener {
+    // 苏标附件码流（0x30316364）每片都携带附件内容，不作为报文日志写入 MySQL。
+    // 否则 text 列（65535 字节）会放不下较大的分片，附件内容也会在库里再以 HEX 存一份。
+    private static final int MESSAGE_ID_ATTACHMENT_STREAM = 0x30316364;
     private final XtreamEventPublisher eventPublisher;
 
     public EventBasedJt808RequestLifecycleListener(XtreamEventPublisher eventPublisher) {
@@ -44,6 +47,9 @@ public class EventBasedJt808RequestLifecycleListener implements Jt808RequestLife
 
     @Override
     public void afterRequestDecoded(NettyInbound nettyInbound, ByteBuf rawPayload, Jt808Request request) {
+        if (request.messageId() == MESSAGE_ID_ATTACHMENT_STREAM) {
+            return;
+        }
         final LocalDateTime receiveTime = LocalDateTime.now();
         // publishIfNecessary 仅在有订阅者关注该事件时，才会在当前线程同步调用 Supplier.get()。
         // fromRequest 在事件发布前将 ByteBuf 中的报文转为 HEX，异步订阅者无需再读取可能已释放的缓冲区。

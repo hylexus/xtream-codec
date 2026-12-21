@@ -33,12 +33,16 @@ import org.junit.jupiter.api.Timeout;
 import reactor.core.publisher.Mono;
 import reactor.core.publisher.Sinks;
 
+import java.time.LocalDateTime;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class LocationMessageHandlerTest {
@@ -78,5 +82,49 @@ class LocationMessageHandlerTest {
         assertThat(reply.getClientMessageId()).isEqualTo(0x0200);
         assertThat(reply.getClientFlowId()).isEqualTo(42);
         assertThat(reply.getResult()).isZero();
+    }
+
+    @Test
+    void sendsAlarmCommandOnlyOnceForRepeatedAlarm() {
+        final Jt808CommandSender sender = mock(Jt808CommandSender.class);
+        when(sender.sendObject(eq("demo-session"), any())).thenReturn(Mono.<Void>empty());
+        final LocationService service = new LocationService(new XtreamJt808ServerProperties(), sender, "127.0.0.1");
+        final Jt808Session session = this.session();
+
+        service.sendAlarmCommands(session, this.location(1)).block();
+        // 终端重复上报同一个报警
+        service.sendAlarmCommands(session, this.location(1)).block();
+        verify(sender, times(1)).sendObject(eq("demo-session"), any());
+
+        // 序号不同是另一个报警
+        service.sendAlarmCommands(session, this.location(2)).block();
+        verify(sender, times(2)).sendObject(eq("demo-session"), any());
+    }
+
+    @Test
+    void sendsAlarmCommandAgainAfterWriteFailure() {
+        final Jt808CommandSender sender = mock(Jt808CommandSender.class);
+        when(sender.sendObject(eq("demo-session"), any()))
+                .thenReturn(Mono.<Void>error(new IllegalStateException("模拟附件指令写入失败")), Mono.<Void>empty());
+        final LocationService service = new LocationService(new XtreamJt808ServerProperties(), sender, "127.0.0.1");
+        final Jt808Session session = this.session();
+
+        assertThatThrownBy(() -> service.sendAlarmCommands(session, this.location(1)).block()).isInstanceOf(IllegalStateException.class);
+        service.sendAlarmCommands(session, this.location(1)).block();
+        verify(sender, times(2)).sendObject(eq("demo-session"), any());
+    }
+
+    private Jt808Session session() {
+        final Jt808Session session = mock(Jt808Session.class);
+        when(session.id()).thenReturn("demo-session");
+        when(session.terminalId()).thenReturn("013912344329");
+        return session;
+    }
+
+    private BuiltinMessage0200 location(int sequence) {
+        final var identifier = new AlarmIdentifier()
+                .setTerminalId("T001").setTime(LocalDateTime.of(2026, 12, 21, 20, 0, 0)).setSequence((short) sequence);
+        final var alarm = new LocationItem0x64().setAlarmIdentifier(identifier);
+        return new BuiltinMessage0200().setExtraItems(Map.of((short) 0x64, alarm));
     }
 }

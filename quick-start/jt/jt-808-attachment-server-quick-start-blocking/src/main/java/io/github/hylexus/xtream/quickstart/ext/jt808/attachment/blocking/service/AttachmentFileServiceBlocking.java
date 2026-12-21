@@ -18,6 +18,8 @@ package io.github.hylexus.xtream.quickstart.ext.jt808.attachment.blocking.servic
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import com.github.benmanes.caffeine.cache.RemovalCause;
+import com.github.benmanes.caffeine.cache.Scheduler;
 import com.github.benmanes.caffeine.cache.Ticker;
 import io.github.hylexus.xtream.codec.ext.jt808.builtin.messages.ext.BuiltinMessage1210;
 import io.github.hylexus.xtream.codec.ext.jt808.builtin.messages.ext.BuiltinMessage1211;
@@ -36,6 +38,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.TreeMap;
 import java.util.UUID;
 
@@ -43,7 +47,8 @@ import java.util.UUID;
  * 在本地组装苏标报警附件。
  * <p>
  * 从 {@link #register} 登记文件清单，经 {@link #start} 创建临时文件和 {@link #write} 写入分片，
- * 到 {@link #finish} 校验后保留成品。处理器只在完成方法成功时回复 0x9212 成功。
+ * 到 {@link #finish} 校验后保留成品。{@link #finish} 返回空列表表示成品已保存，处理器才回复 0x9212 成功；
+ * 返回缺失区间表示还有分片没收到，处理器回复 0x9212 要求终端补传。校验失败时抛出异常，处理器不回复。
  *
  * @author hylexus
  * @author Codex (AI)
@@ -53,6 +58,8 @@ public class AttachmentFileServiceBlocking {
     private static final Logger log = LoggerFactory.getLogger(AttachmentFileServiceBlocking.class);
     private final Path directory;
     private final Cache<Key, Upload> uploads;
+    // 已保存成功的附件。终端没收到 0x9212 而重发 0x1212 时，直接确认，不再重复处理。
+    private final Cache<Key, Boolean> completed;
 
     @Autowired
     public AttachmentFileServiceBlocking(@Value("${demo-app.attachment-server.temporary-path}") Path directory) {
@@ -61,8 +68,29 @@ public class AttachmentFileServiceBlocking {
 
     AttachmentFileServiceBlocking(Path directory, Ticker ticker) {
         this.directory = directory;
-        // 只缓存上传状态。某个文件连续五分钟未访问时，磁盘上的 .part 文件仍可供排查。
-        this.uploads = Caffeine.newBuilder().expireAfterAccess(Duration.ofMinutes(5)).ticker(ticker).build();
+        // 只缓存上传状态。某个文件连续五分钟未访问，或被同名文件的重新登记替换时，同步删除它的 .part 文件。
+        // 保存成功后的 .part 已改名为成品，不会被删除。
+        this.uploads = Caffeine.newBuilder()
+                .expireAfterAccess(Duration.ofMinutes(5))
+                .ticker(ticker)
+                // 没有缓存读写时也按时触发过期，否则无人访问的残留文件要等到下一次缓存操作才会被清理。
+                .scheduler(Scheduler.systemScheduler())
+                .removalListener((Key key, Upload upload, RemovalCause cause) -> {
+                    if (upload != null && cause != RemovalCause.EXPLICIT) {
+                        deletePartialFile(upload.partialPath);
+                    }
+                })
+                .build();
+        this.completed = Caffeine.newBuilder().expireAfterWrite(Duration.ofMinutes(5)).ticker(ticker).build();
+    }
+
+    /**
+     * 还没有收到的数据区间，终端需要补传。
+     *
+     * @param offset 区间起始偏移
+     * @param length 区间长度
+     */
+    public record Gap(long offset, long length) {
     }
 
     // 0x1210 可以一次登记多个文件，后续报文按终端号和文件名查找。
@@ -74,7 +102,10 @@ public class AttachmentFileServiceBlocking {
 
     public void register(String terminal, BuiltinMessage1210 group) {
         for (final var item : group.getAttachmentItemList()) {
-            this.uploads.put(new Key(terminal, item.getFileName()), new Upload(item.getFileSize(), this.directory));
+            final Key key = new Key(terminal, item.getFileName());
+            // 重新登记表示一次新的上传，旧的完成记录不能再用来确认 0x1212。
+            this.completed.invalidate(key);
+            this.uploads.put(key, new Upload(item.getFileSize(), this.directory));
         }
     }
 
@@ -100,13 +131,32 @@ public class AttachmentFileServiceBlocking {
         }
     }
 
-    public void finish(String terminal, BuiltinMessage1212 body) throws IOException {
+    /**
+     * @return 空列表表示附件已保存；否则是需要终端补传的区间，此时没有生成成品，终端补传后可以再次发送 0x1212
+     */
+    public List<Gap> finish(String terminal, BuiltinMessage1212 body) throws IOException {
         final Key key = new Key(terminal, body.getFileName());
+        if (this.uploads.getIfPresent(key) == null && this.completed.getIfPresent(key) != null) {
+            return List.of();
+        }
         final Upload upload = this.lookup(key);
-        final Path file = upload.finish(body.getFileSize());
+        final List<Gap> gaps = upload.finish(body.getFileSize());
+        if (!gaps.isEmpty()) {
+            return gaps;
+        }
+        this.completed.put(key, Boolean.TRUE);
         // 若过程中收到同名文件的新登记，只移除本次完成的状态。
         this.uploads.asMap().remove(key, upload);
-        log.info("附件已保存 {}，本地文件={}", key, file);
+        log.info("附件已保存 {}，本地文件={}", key, upload.completedPath);
+        return List.of();
+    }
+
+    private static void deletePartialFile(Path path) {
+        try {
+            Files.deleteIfExists(path);
+        } catch (IOException ex) {
+            log.warn("清理临时文件失败 {}", path, ex);
+        }
     }
 
     private static final class Upload {
@@ -115,8 +165,9 @@ public class AttachmentFileServiceBlocking {
         private final Path completedPath;
         // 键是起始偏移，值是结束偏移（不含）。按起点排序后可检查文件覆盖范围。
         private final TreeMap<Long, Long> fragments = new TreeMap<>();
-        private boolean started;
         private boolean failed;
+        // 成品已生成。并发到达的重复 0x1212 不再重复处理。
+        private boolean done;
 
         private Upload(long fileSize, Path directory) {
             this.fileSize = fileSize;
@@ -130,11 +181,11 @@ public class AttachmentFileServiceBlocking {
             if (size <= 0 || size != this.fileSize) {
                 throw new IllegalArgumentException("附件开始报文的大小与登记不一致");
             }
-            if (!this.started) {
-                Files.createDirectories(this.partialPath.getParent());
-                Files.createFile(this.partialPath);
-                this.started = true;
-            }
+            Files.createDirectories(this.partialPath.getParent());
+            // 终端重发 0x1211 视为从头上传：创建或截断临时文件，并丢弃之前记录的分片和失败状态。
+            Files.write(this.partialPath, new byte[0]);
+            this.fragments.clear();
+            this.failed = false;
         }
 
         synchronized void write(BuiltinMessage30316364 body) throws IOException {
@@ -157,21 +208,34 @@ public class AttachmentFileServiceBlocking {
             }
         }
 
-        synchronized Path finish(long size) throws IOException {
+        synchronized List<Gap> finish(long size) throws IOException {
+            if (this.done) {
+                return List.of();
+            }
+            // 写入出错或大小不符无法靠补传解决，直接失败。
+            if (this.failed || size <= 0 || size != this.fileSize) {
+                throw new IllegalStateException("附件写入失败或声明大小不一致");
+            }
             // 末片先到也可能让文件达到目标长度。end 表示从 0 开始连续写到的位置。
-            // 例如 [0, 4) 和 [6, 10) 中间仍缺少 [4, 6)。
+            // 例如 [0, 4) 和 [6, 10) 中间仍缺少 [4, 6)。UDP 的分片也可能晚于 0x1212 到达，缺片交给终端补传。
+            final List<Gap> gaps = new ArrayList<>();
             long end = 0;
             for (final var part : this.fragments.entrySet()) {
                 if (part.getKey() > end) {
-                    break;
+                    gaps.add(new Gap(end, part.getKey() - end));
                 }
                 end = Math.max(end, part.getValue());
             }
-            if (this.failed || size <= 0 || size != this.fileSize || end != size) {
-                throw new IllegalStateException("附件写入失败或数据不完整");
+            if (end < size) {
+                gaps.add(new Gap(end, size - end));
+            }
+            if (!gaps.isEmpty()) {
+                return gaps;
             }
             // 完整的文件去掉 .part 后缀，留在本地供查看。
-            return Files.move(this.partialPath, this.completedPath);
+            Files.move(this.partialPath, this.completedPath);
+            this.done = true;
+            return List.of();
         }
     }
 }

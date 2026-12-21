@@ -111,11 +111,11 @@ python3 demo.py --attachment ./sample.mp4
 ```
 
 1. 脚本发送带苏标报警的定位 `0x0200`。`LocationService` 处理附加项 `0x64` 到 `0x67`，通过 `0x9208` 下发报警标识、附件服务地址和端口。
-2. `AttachmentFileHandler` 处理 `0x1210` 登记、`0x1211` 建文件、`0x30316364` 分片和 `0x1212` 完成通知。`AttachmentFileService` 按偏移写入，检查分片覆盖范围和文件大小。
-3. `ObjectStorageService` 上传对象，`AttachmentInfoService` 将对象键写入 MySQL。两步都成功才清理临时文件并回复 `0x9212` 成功。脚本会核对预览字节及单段 Range 响应。
+2. `AttachmentFileHandler` 处理 `0x1210` 登记、`0x1211` 建文件、`0x30316364` 分片和 `0x1212` 完成通知。`AttachmentFileService` 按偏移写入，检查分片覆盖范围和文件大小。收到 `0x1212` 时分片没收齐（UDP 的分片可能晚于它到达，也可能丢失），平台回复 `0x9212`（`uploadResult=0x01`）并列出缺失的偏移量和长度，终端补传后再发 `0x1212`。
+3. `ObjectStorageService` 上传对象，`AttachmentInfoService` 将对象键写入 MySQL。两步都成功才清理临时文件并回复 `0x9212` 成功。保存成功后终端重发 `0x1212`，平台直接再次确认，不重复入库。脚本会核对预览字节及单段 Range 响应。
 4. 打开[报警附件](http://localhost:8888/#/alarm-info)，点击文件名。浏览器通过 `AttachmentPreviewController` 读取私有桶，无需修改桶策略。**预览接口未做用户鉴权**，仅供本地演示，公开部署前需增加认证和逐条授权。
 
-若未收到完成应答，按终端号和文件名检查日志。临时文件位于应用运行环境的 `${java.io.tmpdir}/jt808-attachments`，文件名为对象键 `alarm/<UUID>` 的 UUID 部分。上传成功而入库失败时，用日志中的对象键查询 `jt_808_alarm_attachment_info.file_path`。确认对象没有被引用且上传已结束后，可在 [RustFS 控制台](http://localhost:9001/) 删除残留对象，再从应用所在的容器或本机删除对应临时文件。仅清理临时文件失败时，已保存的记录仍有效。
+若未收到完成应答，按终端号和文件名检查日志。临时文件位于应用运行环境的 `${java.io.tmpdir}/jt808-attachments`，文件名为对象键 `alarm/<UUID>` 的 UUID 部分。上传成功而入库失败时，用日志中的对象键查询 `jt_808_alarm_attachment_info.file_path`。确认对象没有被引用且上传已结束后，可在 [RustFS 控制台](http://localhost:9001/) 删除残留对象，再从应用所在的容器或本机删除对应临时文件。仅清理临时文件失败时，已保存的记录仍有效。上传登记五分钟没有访问、或被同名文件重新登记时，应用会自动删除对应的临时文件。保存失败时临时文件会保留，终端重发 `0x1212` 即可重试。
 
 ## 查询与配置
 

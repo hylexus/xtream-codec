@@ -16,6 +16,8 @@
 
 package io.github.hylexus.xtream.quickstart.ext.jt808.withstorage.blocking.service;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 import io.github.hylexus.xtream.codec.common.utils.XtreamBytes;
 import io.github.hylexus.xtream.codec.ext.jt808.boot.properties.XtreamJt808ServerProperties;
 import io.github.hylexus.xtream.codec.ext.jt808.builtin.messages.ext.BuiltinMessage9208;
@@ -28,10 +30,15 @@ import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.time.Duration;
+import java.time.LocalDateTime;
+
 import java.util.Map;
 
 @Service
 public class LocationService {
+    // 已经下发过 0x9208 的报警。终端可能重复上报同一个报警，同一个报警只下发一次，避免终端重复上传附件。
+    private final Cache<AlarmKey, Boolean> sentAlarms = Caffeine.newBuilder().expireAfterWrite(Duration.ofMinutes(10)).build();
     private final XtreamJt808ServerProperties serverProperties;
     private final Jt808CommandSender commandSender;
     private final String serverIp;
@@ -42,6 +49,10 @@ public class LocationService {
         this.serverProperties = serverProperties;
         this.commandSender = commandSender;
         this.serverIp = serverIp;
+    }
+
+    // 报警标识号在终端内唯一。同一时间点的 ADAS、DSM 等不同类型报警可能序号相同，所以还要带上报警类型。
+    private record AlarmKey(String session, Class<?> type, String terminalId, LocalDateTime time, short sequence) {
     }
 
     public Mono<Void> sendAlarmCommands(Jt808Session session, BuiltinMessage0200 body) {
@@ -66,6 +77,13 @@ public class LocationService {
         if (alarmIdentifier == null) {
             return Mono.empty();
         }
+        final AlarmKey key = new AlarmKey(
+                session.terminalId(), item.getClass(),
+                alarmIdentifier.getTerminalId(), alarmIdentifier.getTime(), alarmIdentifier.getSequence()
+        );
+        if (this.sentAlarms.asMap().putIfAbsent(key, Boolean.TRUE) != null) {
+            return Mono.empty();
+        }
         // 0x9208 告诉终端向哪里上传附件。这里要填终端能访问的地址，不能直接用监听地址 0.0.0.0。
         final BuiltinMessage9208 msg9208 = new BuiltinMessage9208();
         msg9208.setAttachmentServerIp(this.serverIp);
@@ -75,6 +93,8 @@ public class LocationService {
         msg9208.setAlarmIdentifier(alarmIdentifier);
         msg9208.setAlarmNo(XtreamBytes.randomString(32));
         msg9208.setReservedByte16("0000000000000000");
-        return this.commandSender.sendObject(session.id(), Mono.just(msg9208));
+        // 下发失败时撤销记录，终端重复上报同一个报警时还有机会补发。
+        return this.commandSender.sendObject(session.id(), Mono.just(msg9208))
+                .doOnError(ex -> this.sentAlarms.invalidate(key));
     }
 }

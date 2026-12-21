@@ -39,7 +39,8 @@ import java.util.List;
  * 每个文件先用 0x1211 开始上传，再用 0x30316364 传输分片，最后用 0x1212 通知平台接收完毕。
  * <p>
  * 只有 {@link AttachmentFileService#finish} 校验通过、文件上传到 RustFS 且附件信息写入 MySQL 后，
- * 才回复 0x9212 上传成功。示例未实现缺失分片的补传请求。
+ * 才回复 0x9212 上传成功。分片没收齐时回复 0x9212 要求终端补传缺失的区间，终端补传后再发 0x1212。
+ * 校验失败或存储失败时不回复，终端超时后可以重发 0x1212。
  *
  * @author hylexus
  * @author Codex (AI)
@@ -49,6 +50,8 @@ import java.util.List;
 @RequiredArgsConstructor
 public class AttachmentFileHandler {
     private static final Logger log = LoggerFactory.getLogger(AttachmentFileHandler.class);
+    // 0x9212 的补传数据包数量只有一个字节，一次最多要求补传 255 个区间。
+    private static final int MAX_RETRANSMIT_ITEMS = 255;
     private final AttachmentFileService files;
 
     @Jt808RequestHandlerMapping(messageIds = 0x1210)
@@ -92,11 +95,25 @@ public class AttachmentFileHandler {
         final String terminal = request.getHeader().terminalId();
         final BuiltinMessage1212 body = request.getBody();
         return this.files.finish(terminal, body)
-                .then(Mono.fromSupplier(() -> completed(body)))
+                .map(gaps -> gaps.isEmpty() ? completed(body) : retransmit(body, gaps))
                 .onErrorResume(ex -> {
                     log.error("保存附件失败，终端={}，文件={}", terminal, body.getFileName(), ex);
                     return Mono.empty();
                 });
+    }
+
+    // 超出上限的区间留到终端补传后再次发送 0x1212 时继续要求。
+    private static BuiltinMessage9212 retransmit(BuiltinMessage1212 body, List<AttachmentFileService.Gap> gaps) {
+        final List<AttachmentFileService.Gap> items = gaps.size() > MAX_RETRANSMIT_ITEMS ? gaps.subList(0, MAX_RETRANSMIT_ITEMS) : gaps;
+        return new BuiltinMessage9212()
+                .setFileName(body.getFileName())
+                .setFileType(body.getFileType())
+                .setUploadResult((short) 1)
+                .setPackageCountToReTransmit((short) items.size())
+                .setRetransmitItemList(items.stream()
+                        .map(gap -> new BuiltinMessage9212.RetransmitItem().setDataOffset(gap.offset()).setDataLength(gap.length()))
+                        .toList()
+                );
     }
 
     private static BuiltinMessage9212 completed(BuiltinMessage1212 body) {

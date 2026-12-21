@@ -33,10 +33,14 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
+import java.util.stream.LongStream;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 import static org.mockito.Mockito.*;
 
 class AttachmentFileTest {
@@ -66,7 +70,8 @@ class AttachmentFileTest {
 
     @Test
     void finishAfterBothWrites() throws IOException {
-        assertThat(this.finish(4)).isNull();
+        // 只收到 [2, 4)：不保存任何内容，要求终端补传 [0, 2)
+        this.assertRetransmit(this.finish(4), 0, 2);
         verifyNoInteractions(this.storage, this.info);
         this.write(0, new byte[]{1, 2});
         assertThat(this.finish(5)).isNull();
@@ -127,8 +132,94 @@ class AttachmentFileTest {
                 .setDataOffset(offset).setDataLength(data.length).setData(data));
     }
 
+    private void assertRetransmit(@Nullable BuiltinMessage9212 reply, long... offsetAndLength) {
+        assertThat(reply).isNotNull();
+        assertThat(reply.getUploadResult()).isEqualTo((short) 1);
+        assertThat(reply.getPackageCountToReTransmit()).isEqualTo((short) (offsetAndLength.length / 2));
+        final var actual = reply.getRetransmitItemList().stream()
+                .flatMap(item -> Stream.of(item.getDataOffset(), item.getDataLength()))
+                .toList();
+        assertThat(actual).containsExactlyElementsOf(LongStream.of(offsetAndLength).boxed().toList());
+    }
+
     private @Nullable BuiltinMessage9212 finish(long size) {
-        final var body = new BuiltinMessage1212().setFileName(NAME).setFileSize(size);
+        return this.finish(NAME, size);
+    }
+
+    private @Nullable BuiltinMessage9212 finish(String name, long size) {
+        final var body = new BuiltinMessage1212().setFileName(name).setFileSize(size);
         return new AttachmentFileHandler(this.files).finish(new Jt808RequestEntity<>(this.request, body));
+    }
+
+    @Test
+    void repeatedFinishAfterSuccessDoesNotSaveAgain() throws IOException {
+        this.write(0, new byte[]{1, 2});
+        assertThat(this.finish(4)).isNotNull();
+        // 终端没收到 0x9212，重发 0x1212
+        assertThat(this.finish(4)).isNotNull();
+        verify(this.storage, times(1)).upload(any(), any(), any());
+        verify(this.info, times(1)).saveAlarmInfo(any(), any(), any());
+    }
+
+    @Test
+    void failedFinishCanBeRetried() throws IOException {
+        this.write(0, new byte[]{1, 2});
+        doThrow(IllegalStateException.class).doNothing().when(this.info).saveAlarmInfo(any(), any(), any());
+        assertThat(this.finish(4)).isNull();
+        assertThat(this.path).exists();
+        assertThat(this.finish(4)).isNotNull();
+        assertThat(this.path).doesNotExist();
+    }
+
+    @Test
+    void repeatedStartRestartsUpload() throws IOException {
+        // 终端重发 0x1211：临时文件被截断，之前写入的分片不再计入
+        this.files.start("123", new BuiltinMessage1211().setFileName(NAME).setFileSize(4));
+        assertThat(Files.size(this.path)).isZero();
+        this.assertRetransmit(this.finish(4), 0, 4);
+        this.write(0, new byte[]{1, 2});
+        this.write(2, new byte[]{3, 4});
+        assertThat(this.finish(4)).isNotNull();
+    }
+
+    @Test
+    void reRegisterDeletesPreviousTemporaryFile() {
+        final var item = new BuiltinMessage1210.AttachmentItem().setFileName(NAME).setFileSize(4);
+        this.files.register("123", new BuiltinMessage1210().setAttachmentItemList(List.of(item)));
+        // 缓存的移除监听器异步执行
+        await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> assertThat(this.path).doesNotExist());
+    }
+
+    @Test
+    void retransmitRequestListsEveryGap() throws IOException {
+        // setup 已写入 [2, 4)。再写 [0, 1)，缺 [1, 2)
+        this.write(0, new byte[]{1});
+        this.assertRetransmit(this.finish(4), 1, 1);
+        // 补传后再次发送 0x1212 才保存
+        this.write(1, new byte[]{2});
+        final var reply = this.finish(4);
+        assertThat(reply).isNotNull();
+        assertThat(reply.getUploadResult()).isZero();
+        verify(this.storage).upload(any(), any(), any());
+    }
+
+    @Test
+    void retransmitRequestIsLimitedTo255Items() throws IOException {
+        final String name = "many.bin";
+        final var item = new BuiltinMessage1210.AttachmentItem().setFileName(name).setFileSize(1000);
+        this.files.register("123", new BuiltinMessage1210().setAttachmentItemList(List.of(item)));
+        this.files.start("123", new BuiltinMessage1211().setFileName(name).setFileSize(1000));
+        // 每隔一个字节写入一片，共 500 个空洞
+        for (int offset = 0; offset < 1000; offset += 2) {
+            final var frag = new BuiltinMessage30316364().setFileName(name).setDataOffset(offset).setDataLength(1).setData(new byte[]{1});
+            this.files.write("123", frag);
+        }
+        final var reply = this.finish(name, 1000);
+        assertThat(reply).isNotNull();
+        assertThat(reply.getUploadResult()).isEqualTo((short) 1);
+        assertThat(reply.getPackageCountToReTransmit()).isEqualTo((short) 255);
+        assertThat(reply.getRetransmitItemList()).hasSize(255);
+        assertThat(reply.getRetransmitItemList().get(0).getDataOffset()).isEqualTo(1);
+        verifyNoInteractions(this.storage, this.info);
     }
 }

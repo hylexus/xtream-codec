@@ -85,8 +85,8 @@ public class Jt808EventPayloads {
                     header.flowId(),
                     header.messageId(),
                     header.messageBodyProps().intValue(),
-                    // 普通帧需补回拆帧时去掉的首尾 0x7e，苏标附件码流没有这两个标识字节。
-                    request.messageId() == 0x30316364 ? FormatUtils.toHexString(rawPayload) : "7e" + FormatUtils.toHexString(rawPayload) + "7e",
+                    // 拆帧时去掉了首尾 0x7e，这里补回，得到线上报文。
+                    "7e" + FormatUtils.toHexString(rawPayload) + "7e",
                     header.version(),
                     header.messageBodyProps().hasSubPackage(),
                     header.messageBodyLength(),
