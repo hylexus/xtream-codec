@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { memo, useCallback, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Button,
@@ -14,7 +14,6 @@ import {
 import {
   ArrowDownToLine,
   ArrowLeftRight,
-  ArrowRight,
   Binary,
   Braces,
   ChevronDown,
@@ -22,6 +21,7 @@ import {
   Download,
   FlaskConical,
   Layers3,
+  Play,
   Plus,
   Upload,
   X,
@@ -52,16 +52,18 @@ import { ResizableSplit } from './resizable-split';
 import type { DocumentData } from '../workspace';
 import type { Preset } from '../presets';
 interface Props {
+  tabId: string;
   data: DocumentData;
   theme: 'dark' | 'light';
   entities: Entity[];
   extensions: string[];
-  onChange: (update: (data: DocumentData) => DocumentData) => void;
-  onRun: (direction: 'encode' | 'decode', submitted: DocumentData) => Promise<void>;
+  onChange: (tabId: string, update: (data: DocumentData) => DocumentData) => void;
+  onRun: (tabId: string, direction: 'encode' | 'decode', submitted: DocumentData) => Promise<void>;
   onPreset: (preset: Preset) => void;
   notify: (message: string) => void;
 }
-export function DocumentEditor({
+export const DocumentEditor = memo(function DocumentEditor({
+  tabId,
   data,
   theme,
   entities,
@@ -78,23 +80,46 @@ export function DocumentEditor({
   const [editing, setEditing] = useState<{ path: Path; field: Field; isNew: boolean } | null>(null);
   const [showPresets, setShowPresets] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
-  const setSchemaText = (schemaText: string) => onChange((old) => ({ ...old, schemaText }));
-  const setSchemaTab = (schemaTab: string) =>
-    onChange((old) => ({ ...old, schemaTab: schemaTab as 'visual' | 'json' }));
-  const update = (changes: Partial<Draft>) =>
-    onChange((old) => ({ ...old, draft: { ...old.draft, ...changes } }));
-  let values = {};
-  let valuesError = '';
-  try {
-    values = parseValues(draft.values);
-  } catch (cause) {
-    valuesError = (cause as Error).message;
-  }
-  const updateSchema = (schema: Draft['schema'], nextValues?: JsonValue) => {
-    parseSchema(pretty(schema));
-    update({ schema, ...(nextValues ? { values: pretty(nextValues) } : {}) });
-    setSchemaText(pretty(schema));
+  const setSchemaText = useCallback(
+    (schemaText: string) => onChange(tabId, (old) => ({ ...old, schemaText })),
+    [onChange, tabId],
+  );
+  const update = useCallback(
+    (changes: Partial<Draft>) =>
+      onChange(tabId, (old) => ({ ...old, draft: { ...old.draft, ...changes } })),
+    [onChange, tabId],
+  );
+  const setValues = useCallback((values: string) => update({ values }), [update]);
+  const setHex = useCallback((hex: string) => update({ hex }), [update]);
+  const { values, valuesError } = useMemo(() => {
+    try {
+      return { values: parseValues(draft.values), valuesError: false };
+    } catch {
+      return { values: {}, valuesError: true };
+    }
+  }, [draft.values]);
+  const commitSchema = (
+    schema: Draft['schema'],
+    schemaText: string,
+    draftChanges?: Partial<Draft>,
+    nextTab?: DocumentData['schemaTab'],
+  ) => {
+    onChange(tabId, (old) => ({
+      ...old,
+      schemaText,
+      schemaTab: nextTab ?? old.schemaTab,
+      draft: { ...old.draft, ...draftChanges, schema },
+    }));
     setError('');
+  };
+  const updateSchema = (schema: Draft['schema'], nextValues?: JsonValue) => {
+    const text = pretty(schema);
+    parseSchema(text);
+    commitSchema(schema, text, nextValues ? { values: pretty(nextValues) } : undefined);
+  };
+  const applySchemaText = (text: string, nextTab?: DocumentData['schemaTab']) => {
+    const schema = parseSchema(text);
+    commitSchema(schema, pretty(schema), undefined, nextTab);
   };
   const report = (cause: unknown) =>
     setError(cause instanceof Error ? cause.message : String(cause));
@@ -107,8 +132,9 @@ export function DocumentEditor({
   };
   const switchSchemaTab = (next: string) =>
     safely(() => {
-      if (next === 'visual' && schemaTab === 'json') updateSchema(parseSchema(schemaText));
-      setSchemaTab(next);
+      if (next === schemaTab) return;
+      if (next === 'visual') applySchemaText(schemaText, 'visual');
+      if (next === 'json') onChange(tabId, (old) => ({ ...old, schemaTab: 'json' }));
     });
   const execute = async (direction: 'encode' | 'decode') => {
     setError('');
@@ -118,7 +144,7 @@ export function DocumentEditor({
           ? { ...data, draft: { ...draft, schema: parseSchema(schemaText) } }
           : data;
       setPending(direction);
-      await onRun(direction, submitted);
+      await onRun(tabId, direction, submitted);
     } catch (cause) {
       report(cause);
     } finally {
@@ -389,7 +415,7 @@ export function DocumentEditor({
                     <Button
                       size="sm"
                       variant="secondary"
-                      onPress={() => safely(() => updateSchema(parseSchema(schemaText)))}
+                      onPress={() => safely(() => applySchemaText(schemaText))}
                     >
                       应用定义
                     </Button>
@@ -468,9 +494,6 @@ export function DocumentEditor({
                   <Braces size={17} />
                 </span>
                 <h2>编码值</h2>
-                <span className="input-panel-meta" title="按字段标识传值">
-                  按字段标识传值
-                </span>
               </div>
               <Button
                 size="sm"
@@ -479,13 +502,13 @@ export function DocumentEditor({
                 isPending={pending === 'encode'}
                 onPress={() => void execute('encode')}
               >
-                <ArrowRight size={16} />
+                <Play size={14} />
                 编码为 HEX
               </Button>
             </div>
             <CodeEditor
               value={draft.values}
-              onChange={(value) => update({ values: value })}
+              onChange={setValues}
               theme={theme}
               label="编码值 JSON"
               height="var(--studio-values-height, 260px)"
@@ -510,14 +533,14 @@ export function DocumentEditor({
                 isPending={pending === 'decode'}
                 onPress={() => void execute('decode')}
               >
-                <ArrowLeftRight size={16} />
+                <ArrowLeftRight size={14} />
                 解码为字段值
               </Button>
             </div>
             <CodeEditor
               language="hex"
               value={draft.hex}
-              onChange={(hex) => update({ hex })}
+              onChange={setHex}
               theme={theme}
               label="解码 HEX"
               height="100%"
@@ -536,8 +559,7 @@ export function DocumentEditor({
           const file = event.target.files?.[0];
           if (!file) return;
           try {
-            updateSchema(parseSchema(await file.text()));
-            setSchemaTab('visual');
+            applySchemaText(await file.text(), 'visual');
             notify(`已导入 ${file.name}`);
           } catch (cause) {
             report(cause);
@@ -558,4 +580,4 @@ export function DocumentEditor({
       )}
     </>
   );
-}
+});

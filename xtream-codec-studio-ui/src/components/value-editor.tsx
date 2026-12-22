@@ -51,7 +51,7 @@ export function ValueEditor({ field, value, onChange }: Props) {
   const [raw, setRaw] = useState(pretty(value ?? defaultValue(field)));
   const [error, setError] = useState('');
   useEffect(() => setRaw(pretty(value ?? defaultValue(field))), [value, field]);
-  if (isAutomatic(field)) return <span className="auto-value">自动生成 · 无需输入</span>;
+  if (isAutomatic(field)) return <span className="auto-value">自动生成</span>;
   if (field.type === 'struct') {
     const object =
       value && typeof value === 'object' && !Array.isArray(value) ? (value as Values) : {};
