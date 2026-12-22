@@ -126,6 +126,7 @@ export function SchemaEditor(props: Props) {
               </Button>
             </span>
           )}
+          <span className="type-chip">{field.type}</span>
           {hasChildren && (
             <Button
               size="sm"
@@ -138,12 +139,13 @@ export function SchemaEditor(props: Props) {
               {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
             </Button>
           )}
-          <span className="type-chip">{field.type}</span>
           <div className="field-title">
             <strong title={field.name || field.id}>{field.name || field.id}</strong>
             {field.name && field.name !== field.id && <code title={field.id}>{field.id}</code>}
           </div>
-          {isAutomatic(field) && <span className="generated-tag">AUTO</span>}
+          {(!valuePath || hasChildren) && isAutomatic(field) && (
+            <span className="auto-value">自动生成</span>
+          )}
           {valuePath && !hasChildren && (
             <div className="inline-value">
               <ValueEditor

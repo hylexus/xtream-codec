@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
   Alert,
   Button,
@@ -14,6 +14,7 @@ import {
 } from '@heroui/react';
 import {
   Binary,
+  BookOpen,
   Braces,
   Check,
   ChevronRight,
@@ -22,12 +23,11 @@ import {
   Download,
   FileCode2,
   FlaskConical,
+  FolderClosed,
   FolderPlus,
   Layers3,
   Moon,
   MoreHorizontal,
-  PanelLeftClose,
-  PanelLeftOpen,
   Pin,
   Plus,
   RotateCw,
@@ -83,11 +83,16 @@ import { DEFAULT_LAYOUT, useLayout, useViewportSize } from './layout';
 import { PanelResizer } from './components/panel-resizer';
 
 const MODE_ICONS = { dynamic: Layers3, entity: Braces, field: FlaskConical };
+type RunPanelMode = 'open' | 'maximized';
+type SidebarTool = 'project' | 'examples';
 
 export function App() {
   const shell = useRef<HTMLDivElement>(null);
   const { layout, setSize } = useLayout();
   const viewport = useViewportSize();
+  const narrowWorkspace = viewport.width <= 760;
+  const [sidebarTool, setSidebarTool] = useState<SidebarTool>('project');
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const sidebarMax = Math.max(184, Math.min(420, viewport.width * 0.3));
   const sidebarWidth = Math.min(layout.sidebar, sidebarMax);
   // 保留顶部工具栏及输入面板的操作空间；查看完整结果可使用最大化。
@@ -99,16 +104,31 @@ export function App() {
     sidebarCollapsed: false,
   });
   const current = useRef(session);
-  const changeSession = (update: (old: Session) => Session) => {
+  const sidebarOpen = narrowWorkspace ? mobileSidebarOpen : !session.sidebarCollapsed;
+  const changeSession = useCallback((update: (old: Session) => Session) => {
     const next = update(current.current);
     current.current = next;
     setSession(next);
+  }, []);
+  const toggleSidebar = (tool: SidebarTool) => {
+    const open = tool !== sidebarTool || !sidebarOpen;
+    setSidebarTool(tool);
+    if (narrowWorkspace) setMobileSidebarOpen(open);
+    else if (open !== sidebarOpen) changeSession((old) => ({ ...old, sidebarCollapsed: !open }));
   };
-  const changeTab = (id: string, update: (tab: DocumentTab) => DocumentTab) =>
-    changeSession((old) => ({
-      ...old,
-      tabs: old.tabs.map((tab) => (tab.id === id ? update(tab) : tab)),
-    }));
+  const changeTab = useCallback(
+    (id: string, update: (tab: DocumentTab) => DocumentTab) =>
+      changeSession((old) => ({
+        ...old,
+        tabs: old.tabs.map((tab) => (tab.id === id ? update(tab) : tab)),
+      })),
+    [changeSession],
+  );
+  const changeDocumentData = useCallback(
+    (id: string, update: (data: DocumentData) => DocumentData) =>
+      changeTab(id, (tab) => ({ ...tab, data: update(tab.data) })),
+    [changeTab],
+  );
   const [ready, setReady] = useState(false);
   const [draftAvailable, setDraftAvailable] = useState(false);
   const [draftStatus, setDraftStatus] = useState('正在恢复草稿…');
@@ -133,21 +153,46 @@ export function App() {
   const runGenerations = useRef(new Map<string, number>());
   const [movingEntry, setMovingEntry] = useState(false);
   const [pending, setPending] = useState<Set<string>>(new Set());
-  const [runOpen, setRunOpen] = useState(false);
-  const [runMaximized, setRunMaximized] = useState(false);
+  const [runPanels, setRunPanels] = useState(() => new Map<string, RunPanelMode>());
   const fileInput = useRef<HTMLInputElement>(null);
   const [importPending, setImportPending] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
   const active = session.tabs.find((tab) => tab.id === session.activeId) || session.tabs[0];
+  const runPanelMode = runPanels.get(session.activeId);
+  const runOpen = runPanelMode !== undefined;
+  const runMaximized = runPanelMode === 'maximized';
+  const runPending = pending.has(session.activeId);
+  const runStatus = runPending
+    ? '正在执行'
+    : active?.data.run?.result.success === false
+      ? '上次执行失败'
+      : undefined;
   const activeEntry = workspace.entries.find((entry) => entry.id === active?.entryId);
+  const updateRunPanel = useCallback(
+    (id: string, update: (mode: RunPanelMode | undefined) => RunPanelMode | undefined) => {
+      setRunPanels((panels) => {
+        const previous = panels.get(id);
+        const mode = update(previous);
+        if (mode === previous) return panels;
+        const next = new Map(panels);
+        if (mode === undefined) next.delete(id);
+        else next.set(id, mode);
+        return next;
+      });
+    },
+    [],
+  );
+  const toggleRunPanel = () => {
+    if (active) updateRunPanel(active.id, (mode) => (mode === undefined ? 'open' : undefined));
+  };
   const report = (cause: unknown) =>
     setError(cause instanceof Error ? cause.message : String(cause));
   const safely = (work: () => Promise<unknown>) => {
     void work().catch(report);
   };
-  const notify = (message: string) => {
+  const notify = useCallback((message: string) => {
     toast(message, { timeout: 3500, indicator: <Check size={15} /> });
-  };
+  }, []);
 
   const refresh = async () => {
     try {
@@ -240,10 +285,15 @@ export function App() {
         }
         return { ...entry, name: names.join(' / ') };
       });
-  const append = (tab: DocumentTab) =>
-    changeSession((old) => ({ ...old, tabs: [...old.tabs, tab], activeId: tab.id }));
-  const openPreset = (preset: Preset) =>
-    append(newTab('dynamic', preset.title, draftFromPreset(preset)));
+  const append = useCallback(
+    (tab: DocumentTab) =>
+      changeSession((old) => ({ ...old, tabs: [...old.tabs, tab], activeId: tab.id })),
+    [changeSession],
+  );
+  const openPreset = useCallback(
+    (preset: Preset) => append(newTab('dynamic', preset.title, draftFromPreset(preset))),
+    [append],
+  );
   const createDocument = (parentId: string | null = null, mode: Mode = 'dynamic') => {
     const tab = newTab(mode);
     tab.parentId = parentId;
@@ -366,11 +416,8 @@ export function App() {
   };
   const removeTab = (id: string) => {
     runGenerations.current.delete(id);
+    updateRunPanel(id, () => undefined);
     changeSession((old) => removeDocumentTab(old, id));
-    if (!current.current.tabs.length) {
-      setRunOpen(false);
-      setRunMaximized(false);
-    }
   };
   const closeTab = (id: string) => {
     const tab = current.current.tabs.find((item) => item.id === id);
@@ -607,24 +654,27 @@ export function App() {
         break;
     }
   };
-  const run = async (id: string, direction: 'encode' | 'decode', submitted: DocumentData) => {
-    const generation = runGenerations.current.get(id) || 0;
-    setRunOpen(true);
-    setPending((old) => new Set(old).add(id));
-    try {
-      const result = await codecApi.execute(submitted.mode, direction, submitted.draft);
-      if ((runGenerations.current.get(id) || 0) === generation) {
-        changeTab(id, (tab) => completeRun(tab, submitted, direction, result));
+  const run = useCallback(
+    async (id: string, direction: 'encode' | 'decode', submitted: DocumentData) => {
+      const generation = runGenerations.current.get(id) || 0;
+      updateRunPanel(id, (mode) => mode ?? 'open');
+      setPending((old) => new Set(old).add(id));
+      try {
+        const result = await codecApi.execute(submitted.mode, direction, submitted.draft);
+        if ((runGenerations.current.get(id) || 0) === generation) {
+          changeTab(id, (tab) => completeRun(tab, submitted, direction, result));
+        }
+        setConnection('online');
+      } finally {
+        setPending((old) => {
+          const next = new Set(old);
+          next.delete(id);
+          return next;
+        });
       }
-      setConnection('online');
-    } finally {
-      setPending((old) => {
-        const next = new Set(old);
-        next.delete(id);
-        return next;
-      });
-    }
-  };
+    },
+    [changeTab, updateRunPanel],
+  );
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
@@ -679,58 +729,114 @@ export function App() {
   return (
     <div
       ref={shell}
-      className={`workbench-shell studio-editor-shell ${session.sidebarCollapsed ? 'sidebar-collapsed' : ''}`}
-      style={
-        {
-          '--sidebar-width': session.sidebarCollapsed ? '72px' : `${sidebarWidth}px`,
-        } as CSSProperties
-      }
+      className="studio-editor-shell"
+      data-sidebar-open={sidebarOpen}
+      style={{ '--sidebar-width': `${sidebarWidth}px` } as CSSProperties}
     >
-      <aside className="sidebar" id="workbench-sidebar" aria-label="工作区导航">
-        <div className="sidebar-header">
+      <header className="topbar studio-topbar">
+        <div className="breadcrumbs">
+          <Link className="brand" href="/" aria-label="Xtream Codec Studio">
+            <span className="brand-symbol">
+              <Binary size={15} />
+            </span>
+            <span>Codec Studio</span>
+          </Link>
+          <ChevronRight size={12} />
+          <strong>报文工作区</strong>
+        </div>
+        <div className="topbar-actions">
+          <ThemeColorPicker />
           <Button
-            className="sidebar-mobile-close"
             variant="ghost"
             size="sm"
             isIconOnly
-            aria-label="关闭导航"
-            onPress={() => changeSession((old) => ({ ...old, sidebarCollapsed: true }))}
+            aria-label={theme === 'dark' ? '切换明亮模式' : '切换暗黑模式'}
+            onPress={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
           >
-            <X size={16} />
+            {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
           </Button>
-          <Link className="brand" href="/" aria-label="Xtream Codec Studio">
-            <span className="brand-symbol">
-              <Binary size={23} />
-            </span>
-            <span className="brand-text">
-              xtream<span className="brand-caption">CODEC STUDIO</span>
-            </span>
+          <Link
+            className="help-link"
+            href="https://hylexus.github.io/xtream-codec/guide/core/dynamic/"
+            target="_blank"
+            rel="noreferrer"
+            aria-label="动态 DSL 文档"
+          >
+            <CircleHelp size={16} />
           </Link>
         </div>
-        <div className="sidebar-body">
-          <div className="sidebar-section-label">新建报文</div>
-          <nav aria-label="新建调试文档">
-            {(Object.keys(MODE_TITLES) as Mode[]).map((mode) => {
-              const Icon = MODE_ICONS[mode];
-              return (
-                <Tooltip key={mode} isDisabled={!session.sidebarCollapsed} delay={0}>
-                  <Button
-                    className="nav-item"
-                    variant="ghost"
-                    aria-label={`新建${MODE_TITLES[mode]}`}
-                    isDisabled={!ready}
-                    onPress={() => createDocument(null, mode)}
-                  >
-                    <Icon size={17} />
-                    <span className="nav-label">{MODE_TITLES[mode]}</span>
-                    <Plus size={13} className="nav-label" />
-                  </Button>
-                  <Tooltip.Content>新建{MODE_TITLES[mode]}</Tooltip.Content>
-                </Tooltip>
-              );
-            })}
-          </nav>
-          <div className="workspace-tree-heading">
+      </header>
+      <div className="tool-window-bar" role="group" aria-label="工具窗口">
+        <Tooltip delay={300}>
+          <Button
+            className="tool-window-button"
+            variant="ghost"
+            size="sm"
+            isIconOnly
+            aria-label="报文目录"
+            aria-controls="studio-project-panel"
+            aria-expanded={sidebarOpen && sidebarTool === 'project'}
+            onPress={() => toggleSidebar('project')}
+          >
+            <FolderClosed size={17} />
+          </Button>
+          <Tooltip.Content placement={narrowWorkspace ? 'bottom' : 'right'}>报文目录</Tooltip.Content>
+        </Tooltip>
+        <Tooltip delay={300}>
+          <Button
+            className="tool-window-button"
+            variant="ghost"
+            size="sm"
+            isIconOnly
+            aria-label="示例协议"
+            aria-controls="studio-examples-panel"
+            aria-expanded={sidebarOpen && sidebarTool === 'examples'}
+            onPress={() => toggleSidebar('examples')}
+          >
+            <BookOpen size={17} />
+          </Button>
+          <Tooltip.Content placement={narrowWorkspace ? 'bottom' : 'right'}>示例协议</Tooltip.Content>
+        </Tooltip>
+        {!narrowWorkspace && (
+          <Tooltip delay={300}>
+            <Button
+              className="tool-window-button run-tool-button"
+              variant="ghost"
+              size="sm"
+              isIconOnly
+              isDisabled={!active}
+              aria-label="运行面板"
+              aria-description={runStatus}
+              aria-controls="studio-run-panel"
+              aria-pressed={runOpen}
+              onPress={toggleRunPanel}
+            >
+              <Terminal size={17} />
+              {runStatus && (
+                <span className="run-tool-status" data-pending={runPending} aria-hidden="true" />
+              )}
+            </Button>
+            <Tooltip.Content placement="right">
+              {runStatus ? `运行面板 · ${runStatus}` : '运行面板'}
+            </Tooltip.Content>
+          </Tooltip>
+        )}
+      </div>
+      {narrowWorkspace && sidebarOpen && (
+        <button
+          type="button"
+          className="sidebar-scrim"
+          aria-label="关闭侧栏"
+          onClick={() => setMobileSidebarOpen(false)}
+        />
+      )}
+      <aside
+        className="sidebar"
+        aria-label={sidebarTool === 'project' ? '工作区导航' : '示例协议'}
+        hidden={!sidebarOpen}
+      >
+        <div className="sidebar-body" id="studio-project-panel" hidden={sidebarTool !== 'project'}>
+          <div className="sidebar-heading">
             <span className="workspace-tree-title">
               我的报文
               <span
@@ -751,7 +857,10 @@ export function App() {
                 isIconOnly
                 aria-label="新建报文"
                 isDisabled={!ready}
-                onPress={() => createDocument()}
+                onPress={() => {
+                  createDocument();
+                  setMobileSidebarOpen(false);
+                }}
               >
                 <Plus size={14} />
               </Button>
@@ -780,7 +889,12 @@ export function App() {
             <WorkspaceTree
               entries={workspace.entries}
               activeId={active?.entryId || null}
-              onOpen={(entry) => safely(() => openEntry(entry))}
+              onOpen={(entry) =>
+                safely(async () => {
+                  await openEntry(entry);
+                  setMobileSidebarOpen(false);
+                })
+              }
               onAction={treeAction}
               onMove={(entry, parentId) => safely(() => moveEntry(entry, parentId))}
               isDisabled={!workspaceOnline || movingEntry || saving.size > 0}
@@ -789,33 +903,55 @@ export function App() {
               <p className="workspace-empty">工作区未连接，当前编辑保留在本地草稿。</p>
             )}
           </div>
-          <div className="sidebar-section-label examples-label">示例协议 · 在新标签打开</div>
+          <div className="sidebar-section-label">新建报文</div>
+          <nav aria-label="新建调试文档">
+            {(Object.keys(MODE_TITLES) as Mode[]).map((mode) => {
+              const Icon = MODE_ICONS[mode];
+              return (
+                <Button
+                  key={mode}
+                  className="nav-item"
+                  variant="ghost"
+                  aria-label={`新建${MODE_TITLES[mode]}`}
+                  isDisabled={!ready}
+                  onPress={() => {
+                    createDocument(null, mode);
+                    setMobileSidebarOpen(false);
+                  }}
+                >
+                  <Icon size={15} />
+                  <span>{MODE_TITLES[mode]}</span>
+                </Button>
+              );
+            })}
+          </nav>
+        </div>
+        <div className="sidebar-body" id="studio-examples-panel" hidden={sidebarTool !== 'examples'}>
+          <div className="sidebar-heading">示例协议</div>
           <div className="sidebar-presets">
             {PRESETS.map((preset, index) => (
-              <Tooltip key={preset.id} isDisabled={!session.sidebarCollapsed} delay={0}>
-                <Button
-                  className="sidebar-preset"
-                  variant="ghost"
-                  isDisabled={!ready}
-                  onPress={() => openPreset(preset)}
-                  aria-label={preset.title}
-                >
-                  <span className={`preset-dot dot-${index}`} />
-                  <span className="sidebar-preset-text">
-                    <strong>{preset.title}</strong>
-                    <small>{preset.description}</small>
-                  </span>
-                </Button>
-                <Tooltip.Content>{preset.title}</Tooltip.Content>
-              </Tooltip>
+              <Button
+                key={preset.id}
+                className="sidebar-preset"
+                variant="ghost"
+                isDisabled={!ready}
+                onPress={() => {
+                  openPreset(preset);
+                  setMobileSidebarOpen(false);
+                }}
+                aria-label={preset.title}
+                aria-describedby={`preset-description-${preset.id}`}
+              >
+                <span className={`preset-dot dot-${index}`} />
+                <span className="sidebar-preset-label">
+                  <span>{preset.title}</span>
+                  <small id={`preset-description-${preset.id}`}>{preset.description}</small>
+                </span>
+              </Button>
             ))}
           </div>
         </div>
-        <div className="sidebar-footer">
-          <span>XTREAM CODEC</span>
-          <span>0.11</span>
-        </div>
-        {!session.sidebarCollapsed && (
+        {sidebarOpen && !narrowWorkspace && (
           <PanelResizer
             className="sidebar-resizer"
             label="调整侧边栏宽度"
@@ -829,56 +965,7 @@ export function App() {
           />
         )}
       </aside>
-      <div className="workspace studio-workspace">
-        <header className="topbar">
-          <div className="breadcrumbs">
-            <Button
-              variant="ghost"
-              size="sm"
-              isIconOnly
-              aria-label={session.sidebarCollapsed ? '展开侧边栏' : '折叠侧边栏'}
-              aria-controls="workbench-sidebar"
-              aria-expanded={!session.sidebarCollapsed}
-              onPress={() =>
-                changeSession((old) => ({ ...old, sidebarCollapsed: !old.sidebarCollapsed }))
-              }
-            >
-              {session.sidebarCollapsed ? (
-                <PanelLeftOpen size={17} />
-              ) : (
-                <PanelLeftClose size={17} />
-              )}
-            </Button>
-            <span>Codec Studio</span>
-            <ChevronRight size={12} />
-            <strong>报文工作区</strong>
-          </div>
-          <div className="topbar-actions">
-            <span className="autosave-label">
-              <Check size={12} />
-              {draftStatus}
-            </span>
-            <ThemeColorPicker />
-            <Button
-              variant="ghost"
-              size="sm"
-              isIconOnly
-              aria-label={theme === 'dark' ? '切换明亮模式' : '切换暗黑模式'}
-              onPress={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-            >
-              {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
-            </Button>
-            <Link
-              className="help-link"
-              href="https://hylexus.github.io/xtream-codec/guide/core/dynamic/"
-              target="_blank"
-              rel="noreferrer"
-              aria-label="动态 DSL 文档"
-            >
-              <CircleHelp size={18} />
-            </Link>
-          </div>
-        </header>
+      <div className="studio-workspace">
         <div className="document-tabbar">
           <div className="document-tabs" role="tablist" aria-label="已打开报文">
             {session.tabs.map((tab) => (
@@ -1069,20 +1156,21 @@ export function App() {
                     保存
                   </Button>
                 </span>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="run-panel-button"
-                  aria-label="运行面板"
-                  aria-pressed={runOpen}
-                  onPress={() => {
-                    setRunOpen((open) => !open);
-                    setRunMaximized(false);
-                  }}
-                >
-                  <Terminal size={14} />
-                  <span className="run-panel-label">运行面板</span>
-                </Button>
+                {narrowWorkspace && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="run-panel-button"
+                    aria-label="运行面板"
+                    aria-description={runStatus}
+                    aria-controls="studio-run-panel"
+                    aria-pressed={runOpen}
+                    onPress={toggleRunPanel}
+                  >
+                    <Terminal size={14} />
+                    <span className="run-panel-label">运行面板</span>
+                  </Button>
+                )}
                 <Dropdown>
                   <Dropdown.Trigger
                     className="button button--sm button--ghost"
@@ -1154,7 +1242,7 @@ export function App() {
           </Alert>
         )}
         <div
-          className={`document-editors ${active && runOpen && runMaximized ? 'run-covers-editor' : ''}`}
+          className={`document-editors ${runMaximized ? 'run-covers-editor' : ''}`}
         >
           {ready && !active && (
             <div className="workspace-welcome">
@@ -1199,21 +1287,20 @@ export function App() {
                 className="document-host workbench-main"
               >
                 <DocumentEditor
+                  tabId={tab.id}
                   data={tab.data}
                   theme={theme}
                   entities={entities}
                   extensions={extensions}
-                  onChange={(update) =>
-                    changeTab(tab.id, (old) => ({ ...old, data: update(old.data) }))
-                  }
-                  onRun={(direction, submitted) => run(tab.id, direction, submitted)}
+                  onChange={changeDocumentData}
+                  onRun={run}
                   onPreset={openPreset}
                   notify={notify}
                 />
               </div>
             ))}
         </div>
-        <div className="run-dock-wrapper" hidden={!runOpen || !active}>
+        <div className="run-dock-wrapper" id="studio-run-panel" hidden={!runOpen || !active}>
           <RunPanel
             tabs={session.tabs}
             activeId={session.activeId}
@@ -1221,13 +1308,12 @@ export function App() {
             height={Math.min(layout.run, runMax)}
             maxHeight={runMax}
             maximized={runMaximized}
-            pending={pending.has(session.activeId)}
+            pending={runPending}
             onHeight={(height) => setSize('run', height)}
-            onMaximize={() => setRunMaximized((max) => !max)}
-            onClose={() => {
-              setRunOpen(false);
-              setRunMaximized(false);
-            }}
+            onMaximize={() =>
+              updateRunPanel(session.activeId, (mode) => (mode === 'maximized' ? 'open' : 'maximized'))
+            }
+            onClose={() => updateRunPanel(session.activeId, () => undefined)}
             onNotice={notify}
             onReuse={(id) =>
               changeTab(id, (tab) => ({
@@ -1241,6 +1327,10 @@ export function App() {
           />
         </div>
       </div>
+      <footer className="studio-statusbar">
+        <span role="status">{draftStatus}</span>
+        <span>Codec Studio 0.11</span>
+      </footer>
       <Input
         hidden
         type="file"

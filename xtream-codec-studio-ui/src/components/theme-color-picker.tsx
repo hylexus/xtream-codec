@@ -4,7 +4,7 @@ import { Palette } from 'lucide-react';
 
 const COLORS = [
   { id: 'violet', name: '紫罗兰', hex: '#7c3aed' },
-  { id: 'blue', name: '湛蓝', hex: '#006fee' },
+  { id: 'blue', name: '湛蓝', hex: '#315fbd' },
   { id: 'cyan', name: '青色', hex: '#087f92' },
   { id: 'green', name: '翡翠绿', hex: '#047857' },
   { id: 'yellow', name: '金黄', hex: '#a16207' },
