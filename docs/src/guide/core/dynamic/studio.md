@@ -13,11 +13,11 @@ Xtream Codec Studio 是独立的报文编辑器与编解码工作区，支持配
 | 使用方式                 | 需要准备                                                        |
 |--------------------------|-----------------------------------------------------------------|
 | 运行已构建的单文件 JAR   | Java 21                                                         |
-| 从源码构建带页面的应用   | JDK 21、Node.js 22.12+、pnpm；Gradle 使用仓库自带的 `./gradlew` |
+| 从源码构建带页面的应用   | JDK 21、Node.js 26、pnpm 12.30.1；Gradle 使用仓库自带的 `./gradlew` |
 | 运行已构建的 Docker 镜像 | Docker                                                          |
 | 从源码构建 Docker 镜像   | 源码构建环境和 Docker                                           |
 
-Studio 前端的 `package.json` 声明 `pnpm@10.33.0`，构建时使用该版本。Java 的 `JAVA_HOME` 和 `PATH` 应指向 JDK 21；使用仓库的 mise 环境时，可在 Gradle 命令前加上 `JAVA_HOME="$(mise where java)"`。
+Studio 前端的 `package.json` 声明 `pnpm@12.30.1`，构建时使用该版本。Java 的 `JAVA_HOME` 和 `PATH` 应指向 JDK 21；使用仓库的 mise 环境时，可在 Gradle 命令前加上 `JAVA_HOME="$(mise where java)"`。
 
 以下源码构建和 Docker 构建命令均在**仓库根目录**执行。示例版本为 `0.11.0`，实际版本以根目录 `gradle.properties` 的 `projectVersion` 为准。
 

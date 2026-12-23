@@ -6,7 +6,7 @@
 
 ## 本地开发
 
-需要 Node.js 22.12 或更高版本，以及 pnpm。`package.json` 固定 pnpm 版本，依赖以 `pnpm-lock.yaml` 为准。
+需要 Node.js 26 和 pnpm 12.30.1。`package.json` 固定 pnpm 版本，依赖以 `pnpm-lock.yaml` 为准。
 
 先在仓库根目录启动后端：
 

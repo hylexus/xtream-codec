@@ -68,13 +68,12 @@ jobs:
           server-id: github
           server-username: ${{ github.actor }}
           server-password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Set up Node.js 22
-        uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@v6.1.1
         with:
-          node-version: '22.22.2'
-          # cache: 'pnpm'
-      - name: Install pnpm
-        run: npm install -g pnpm@latest
+          version: '12.30.1'
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '26'
 
       # Configure Gradle for optimal use in GitHub Actions, including caching of downloaded dependencies.
       # See: https://github.com/gradle/actions/blob/main/setup-gradle/README.md

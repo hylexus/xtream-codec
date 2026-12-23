@@ -53,7 +53,7 @@ open class XtreamCodecFrontendBuildExtension @Inject constructor(objects: Object
     /** 构建命令，可以自定义（默认 pnpm） */
     val buildCommand: Property<String> = objects.property(String::class.java).convention(
         """
-        |pnpm install --registry https://registry.npmmirror.com
+        |pnpm install --frozen-lockfile
         |pnpm run build --mode production
         """.trimMargin()
     )

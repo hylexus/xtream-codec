@@ -1,14 +1,8 @@
+engineStrict: true
 allowBuilds:
   '@parcel/watcher': true
-  esbuild: true
-minimumReleaseAgeExclude:
-  - '@vue/compiler-core@3.5.35'
-  - '@vue/compiler-dom@3.5.35'
-  - '@vue/compiler-sfc@3.5.35'
-  - '@vue/compiler-ssr@3.5.35'
-  - '@vue/reactivity@3.5.35'
-  - '@vue/runtime-core@3.5.35'
-  - '@vue/runtime-dom@3.5.35'
-  - '@vue/server-renderer@3.5.35'
-  - '@vue/shared@3.5.35'
-  - vue@3.5.35
+# 上游插件和 HTML 解析器仍限制在旧主版本，待其更新依赖范围后移除。
+overrides:
+  'vuepress-plugin-llms>minimatch': ^11.0.8
+  'css-what@6': ^8.1.0
+  'parse5@7': ^8.1.1

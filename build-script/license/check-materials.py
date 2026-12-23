@@ -231,7 +231,7 @@ def check_frontends(skip_install=False, check_only=False):
     LOGS.mkdir(parents=True, exist_ok=True)
     if not check_only:
         node, pnpm = shutil.which("node"), shutil.which("pnpm")
-        require(node and pnpm, "请先安装 Node.js 22 和 pnpm 10，并将其加入 PATH")
+        require(node and pnpm, "请先安装 Node.js 26 和 pnpm 12.30.1，并将其加入 PATH")
         run([node, "--test", "build-script/license/frontend-notices.test.mjs"], ROOT, LOGS / "collector.log")
     else:
         print("仅核对已有产物；本次不会验证依赖安装或重新构建。", flush=True)

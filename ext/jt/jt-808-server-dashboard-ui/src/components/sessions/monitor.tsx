@@ -254,12 +254,10 @@ export function SessionMonitor({
               </NumberField.Group>
             </NumberField>
             <Dropdown>
-              <Dropdown.Trigger>
-                <Button size="sm" variant="secondary">
-                  {t("monitor.filter")}
-                  <ChevronDown aria-hidden="true" className="size-3.5" />
-                </Button>
-              </Dropdown.Trigger>
+              <Button size="sm" variant="secondary">
+                {t("monitor.filter")}
+                <ChevronDown aria-hidden="true" className="size-3.5" />
+              </Button>
               <Dropdown.Popover>
                 <Dropdown.Menu
                   disallowEmptySelection

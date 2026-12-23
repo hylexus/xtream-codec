@@ -1,6 +1,5 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-import tsconfigPaths from "vite-tsconfig-paths";
 import { visualizer } from "rollup-plugin-visualizer";
 import tailwindcss from "@tailwindcss/vite";
 
@@ -10,11 +9,11 @@ import { frontendNotices } from "../../../build-script/license/frontend-notices.
 export default defineConfig({
   plugins: [
     react(),
-    tsconfigPaths(),
     visualizer(),
     tailwindcss(),
     frontendNotices(),
   ],
+  resolve: { tsconfigPaths: true },
   base: process.env.VITE_BASE_PATH || "/dashboard-ui/",
   server: {
     proxy: {
@@ -28,22 +27,19 @@ export default defineConfig({
   },
   build: {
     chunkSizeWarningLimit: 600,
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks(id) {
-          if (
-            /\/node_modules\/(i18next|react-i18next)\//.test(id) ||
-            /\/src\/i18n\/locales\/[^/]+\.json$/.test(id)
-          ) {
-            return "i18n";
-          }
-          if (
-            /\/node_modules\/(react|react-dom|react-router|react-router-dom)\//.test(
-              id,
-            )
-          ) {
-            return "react-vendor";
-          }
+        codeSplitting: {
+          groups: [
+            {
+              name: "i18n",
+              test: /\/node_modules\/(i18next|react-i18next)\/|\/src\/i18n\/locales\/[^/]+\.json$/,
+            },
+            {
+              name: "react-vendor",
+              test: /\/node_modules\/(react|react-dom|react-router|react-router-dom)\//,
+            },
+          ],
         },
       },
     },

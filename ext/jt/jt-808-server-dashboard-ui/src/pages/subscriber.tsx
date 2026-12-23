@@ -31,7 +31,7 @@ const columns: DataTableColumn<Subscriber>[] = [
   {
     key: "createdAt",
     label: "common.createdAt",
-    width: "11rem",
+    width: "15rem",
     allowsSorting: true,
   },
 ];

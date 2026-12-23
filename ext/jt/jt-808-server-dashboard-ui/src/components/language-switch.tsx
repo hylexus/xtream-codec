@@ -10,11 +10,9 @@ export function LanguageSwitch() {
 
   return (
     <Dropdown>
-      <Dropdown.Trigger>
-        <Button isIconOnly aria-label={label} size="sm" variant="ghost">
-          <Languages aria-hidden="true" className="size-5" strokeWidth={1.75} />
-        </Button>
-      </Dropdown.Trigger>
+      <Button isIconOnly aria-label={label} size="sm" variant="ghost">
+        <Languages aria-hidden="true" className="size-5" strokeWidth={1.75} />
+      </Button>
       <Dropdown.Popover className="min-w-48" placement="bottom end">
         <Dropdown.Menu
           disallowEmptySelection

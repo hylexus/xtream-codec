@@ -24,7 +24,7 @@ Application materials follow Spring Boot CLI's consolidated organization. Update
 
 ## 本地与 CI 核对
 
-统一入口为 `check-materials.py`，使用 Python 3.9+ 标准库。完整前端流程还需 Node.js 22 和 pnpm 10；脚本根据自身位置定位仓库，不依赖调用目录。环境配置好后可省略 `mise exec --`。
+统一入口为 `check-materials.py`，使用 Python 3.9+ 标准库。完整前端流程还需 Node.js 26 和 pnpm 12.30.1；脚本根据自身位置定位仓库，不依赖调用目录。环境配置好后可省略 `mise exec --`。
 
 ```sh
 # 默认流程运行收集器测试，按锁文件安装、重建并核对全部前端

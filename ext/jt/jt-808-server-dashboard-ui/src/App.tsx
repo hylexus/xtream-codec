@@ -17,6 +17,7 @@ const router = createBrowserRouter(
       path: "/",
       id: "root",
       element: <DashboardLayout />,
+      hydrateFallbackElement: <LoadingPanel />,
       errorElement: <RouteErrorPage />,
       loader: rootLoader,
       children: [
@@ -119,7 +120,7 @@ const router = createBrowserRouter(
 );
 
 function App() {
-  return <RouterProvider fallbackElement={<LoadingPanel />} router={router} />;
+  return <RouterProvider router={router} />;
 }
 
 export default App;

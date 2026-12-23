@@ -34,7 +34,7 @@ JAVA_HOME="$(mise where java)" ./gradlew :xtream-codec-studio-app:run --args="87
   -Pxtream.frontend.build.xtream-codec-studio-ui.enabled=true
 ```
 
-打开 [http://127.0.0.1:8765](http://127.0.0.1:8765)。不传端口时也使用 `8765`。前端使用 pnpm、Vite、React、HeroUI 3；与其他前端模块统一使用 `xtream-codec-frontend-build-plugin` 和 `xtreamCodecFrontendBuild` 扩展。前端安装、测试、构建与产物复制自动接入 `processResources`，生成的页面资源位于 `src/main/resources/ui/`。构建需要 Node.js 22.12 或更高版本和 pnpm；发布的应用运行时不需要 Node。独立前端检查和产物构建：
+打开 [http://127.0.0.1:8765](http://127.0.0.1:8765)。不传端口时也使用 `8765`。前端使用 pnpm、Vite、React、HeroUI 3；与其他前端模块统一使用 `xtream-codec-frontend-build-plugin` 和 `xtreamCodecFrontendBuild` 扩展。前端安装、测试、构建与产物复制自动接入 `processResources`，生成的页面资源位于 `src/main/resources/ui/`。构建需要 Node.js 26 和 pnpm 12.30.1；发布的应用运行时不需要 Node。独立前端检查和产物构建：
 
 ```bash
 cd xtream-codec-studio-ui
@@ -89,7 +89,7 @@ JAVA_HOME="$(mise where java)" ./xtream-codec-studio-app/docker/build-image.sh
 - `registry.cn-hangzhou.aliyuncs.com/xtream-codec/xtream-codec-studio-app:latest`
 - `registry.cn-hangzhou.aliyuncs.com/xtream-codec/xtream-codec-studio-app:<projectVersion>`
 
-执行前需准备 JDK 21、Node.js 22.12+、pnpm，以及支持双架构构建的 Docker buildx builder，并通过 `docker login registry.cn-hangzhou.aliyuncs.com` 登录有推送权限的账号。脚本按自身位置解析目录，可从任意当前目录调用；任一步失败即停止。该脚本仅供手动执行，日常构建与提交前检查不会调用它。
+执行前需准备 JDK 21、Node.js 26、pnpm 12.30.1，以及支持双架构构建的 Docker buildx builder，并通过 `docker login registry.cn-hangzhou.aliyuncs.com` 登录有推送权限的账号。脚本按自身位置解析目录，可从任意当前目录调用；任一步失败即停止。该脚本仅供手动执行，日常构建与提交前检查不会调用它。
 
 ### 本地构建与运行
 

@@ -92,7 +92,6 @@ xtreamCodecFrontendBuild {
     cleanBackendStaticDir.set(true)
     additionalInputs.from(
         frontendProjectDir.file("index.html"),
-        frontendProjectDir.file("pnpm-workspace.yaml"),
         frontendProjectDir.file("vite.config.ts"),
         frontendProjectDir.file("tsconfig.json"),
         frontendProjectDir.dir("test"),

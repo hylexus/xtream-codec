@@ -67,6 +67,7 @@ class XtreamCodecFrontendBuildPlugin : Plugin<Project> {
                     inputs.file(projectDir.resolve("index.html"))
                     inputs.file(projectDir.resolve("package.json"))
                     inputs.file(projectDir.resolve("pnpm-lock.yaml"))
+                    inputs.files(projectDir.resolve("pnpm-workspace.yaml"))
                     inputs.file(projectDir.resolve("vite.config.ts"))
                     inputs.files(project.rootProject.files(
                         "build-script/license/frontend-notices.mjs",

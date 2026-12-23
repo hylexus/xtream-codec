@@ -1,12 +1,11 @@
 import {defineConfig} from 'vite'
 import vue from '@vitejs/plugin-vue'
 import {frontendNotices} from '../../../build-script/license/frontend-notices.mjs'
-import ElementPlus from 'unplugin-element-plus/vite';
 import UnoCSS from 'unocss/vite'
 
 // https://vite.dev/config/
 export default defineConfig({
-    plugins: [frontendNotices(), vue(), ElementPlus({}), UnoCSS()],
+    plugins: [frontendNotices(), vue(), UnoCSS()],
     base: '/jt1078-quick-start-ui/',
     server: {
         host: '0.0.0.0',

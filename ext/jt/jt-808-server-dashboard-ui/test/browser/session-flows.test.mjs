@@ -315,6 +315,10 @@ test("事件订阅默认按创建时间降序，切换方向后回到首页，�
   await page.goto(new URL("events/subscribers", base).href);
 
   const header = page.getByRole("columnheader", { name: "创建时间" });
+  const createdAt = page
+    .getByText("2026年11月30日 22:19:58", { exact: true })
+    .first();
+  assert.equal(await createdAt.innerText(), "2026年11月30日 22:19:58");
   const nextPage = page.getByRole("button", { name: "第 2 页" });
   const click = (target, query) =>
     waitForQuery(

@@ -61,7 +61,7 @@ JT808_IMAGE_PREFIX=harbor.example.com/xtream-codec
 
 ### 本地构建镜像
 
-需要 JDK 21、Node.js 22 和 pnpm。首次使用且没有 `.env` 时，将 [.env.example](.env.example) 复制为 `.env`，默认选择阻塞版。脚本会构建示例首页、Dashboard、可执行 JAR 和本地镜像。
+需要 JDK 21、Node.js 26 和 pnpm 12.30.1。首次使用且没有 `.env` 时，将 [.env.example](.env.example) 复制为 `.env`，默认选择阻塞版。脚本会构建示例首页、Dashboard、可执行 JAR 和本地镜像。
 
 ```sh
 ./build-local-image.sh blocking
