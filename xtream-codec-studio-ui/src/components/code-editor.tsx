@@ -1,9 +1,20 @@
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import CodeMirror, { EditorView, Prec } from '@uiw/react-codemirror';
 import { json } from '@codemirror/lang-json';
+import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
+import { tags } from '@lezer/highlight';
 import { autocompletion, type CompletionContext } from '@codemirror/autocomplete';
 import { completeDefinition } from '../completion.js';
 import { schemaDocument } from '../model';
+
+const jsonHighlighting = syntaxHighlighting(
+  HighlightStyle.define([
+    { tag: tags.propertyName, color: 'var(--studio-code-key)' },
+    { tag: tags.string, color: 'var(--studio-code-string)' },
+    { tag: tags.number, color: 'var(--studio-code-number)' },
+    { tag: [tags.bool, tags.null], color: 'var(--studio-code-keyword)' },
+  ]),
+);
 
 interface Props {
   value: string;
@@ -17,7 +28,7 @@ interface Props {
   readOnly?: boolean;
 }
 
-export function CodeEditor({
+export const CodeEditor = memo(function CodeEditor({
   value,
   onChange,
   theme,
@@ -32,18 +43,18 @@ export function CodeEditor({
     const editorTheme = EditorView.theme(
       {
         '&': {
-          backgroundColor: 'transparent',
+          backgroundColor: 'var(--studio-panel)',
           color: 'var(--studio-text)',
           fontSize: 'var(--studio-font-body)',
         },
         '.cm-content': {
-          padding: '12px 0',
+          padding: '7px 0',
           caretColor: 'var(--studio-text)',
-          color: language === 'hex' ? 'var(--studio-amber)' : 'var(--studio-text)',
         },
+        '.cm-line': { padding: '0 8px' },
         '.cm-placeholder': { color: 'var(--studio-subtle)' },
         '.cm-gutters': {
-          backgroundColor: 'var(--studio-input)',
+          backgroundColor: 'var(--studio-panel)',
           color: 'var(--studio-subtle)',
           border: 'none',
           borderRight:
@@ -51,9 +62,15 @@ export function CodeEditor({
               ? '1px solid var(--studio-section-border)'
               : '1px solid var(--studio-guide)',
         },
-        '.cm-activeLine': { backgroundColor: 'var(--studio-hover)' },
+        '.cm-lineNumbers .cm-gutterElement': { padding: '0 6px 0 8px' },
+        '.cm-foldGutter': { width: '12px' },
+        '.cm-matchingBracket': {
+          backgroundColor: 'var(--studio-selection)',
+          outline: '1px solid var(--studio-section-border)',
+        },
+        '.cm-activeLine': { backgroundColor: 'var(--studio-input)' },
         '.cm-activeLineGutter': {
-          backgroundColor: 'var(--studio-hover)',
+          backgroundColor: 'var(--studio-input)',
           color: 'var(--studio-text)',
         },
         '.cm-scroller': { fontFamily: 'var(--font-mono)', lineHeight: '1.6' },
@@ -66,7 +83,7 @@ export function CodeEditor({
       { dark: theme === 'dark' },
     );
     const result = [
-      ...(language === 'json' ? [json(), EditorView.lineWrapping] : []),
+      ...(language === 'json' ? [json(), jsonHighlighting, EditorView.lineWrapping] : []),
       Prec.highest(editorTheme),
       EditorView.contentAttributes.of({ 'aria-label': label }),
     ];
@@ -92,6 +109,18 @@ export function CodeEditor({
       );
     return result;
   }, [theme, schema, label, language]);
+  const basicSetup = useMemo(
+    () => ({
+      foldGutter: language === 'json',
+      autocompletion: language === 'json',
+      bracketMatching: language === 'json',
+      closeBrackets: language === 'json',
+      indentOnInput: language === 'json',
+      highlightActiveLine: !readOnly,
+      highlightActiveLineGutter: !readOnly,
+    }),
+    [language, readOnly],
+  );
   return (
     <div className="code-editor">
       <CodeMirror
@@ -101,17 +130,9 @@ export function CodeEditor({
         height={height}
         readOnly={readOnly}
         placeholder={placeholder}
-        basicSetup={{
-          foldGutter: language === 'json',
-          autocompletion: language === 'json',
-          bracketMatching: language === 'json',
-          closeBrackets: language === 'json',
-          indentOnInput: language === 'json',
-          highlightActiveLine: !readOnly,
-          highlightActiveLineGutter: !readOnly,
-        }}
-        theme={theme === 'dark' ? 'dark' : 'light'}
+        basicSetup={basicSetup}
+        theme="none"
       />
     </div>
   );
-}
+});
