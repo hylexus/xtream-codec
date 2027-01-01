@@ -88,13 +88,16 @@ val sourceLicenseHeaders = mapOf(
     "DefaultPcmToMp3Encoder.java" to listOf("Apache-2.0-matrixy.txt"),
     "DefaultFlvEncoder.java" to listOf("Apache-2.0-matrixy.txt", "MIT-SmallChi-JT1078.txt"),
 )
-fun licenseSections(path: String): Map<String, String> =
+fun licenseSections(text: String): Map<String, MatchResult> =
     Regex("""(?ms)^===== BEGIN (.+?) =====\n(.*?)^===== END \1 =====$""")
-        .findAll(file(path).readText().replace("\r\n", "\n"))
-        .associate { it.groupValues[1] to it.groupValues[2].trimEnd() }
+        .findAll(text.replace("\r\n", "\n"))
+        .associateBy { it.groupValues[1] }
 
-val sourceLicenseTexts = licenseSections("licenses/source/open_source_licenses.txt")
-val licenseHeaders = licenseSections("build-script/license/headers.txt")
+val sourceSummary = file("licenses/source/open_source_licenses.txt").readText()
+val sourceGrants = licenseSections(sourceSummary)
+val sourceLicenseTexts = sourceGrants.mapValues { it.value.groupValues[2].trimEnd() }
+val licenseHeaders = licenseSections(file("build-script/license/headers.txt").readText())
+    .mapValues { it.value.groupValues[2].trimEnd() }
 
 // region Java
 configure(subprojects) {
@@ -338,10 +341,47 @@ tasks.register("enforceLicenses") {
     description = "检查所有 Java 子模块的运行时依赖许可。"
     dependsOn(subprojects.filter { isJavaProject(it) }.map { it.tasks.named("checkLicense") })
 }
+
+tasks.register("enforceCiLicenses") {
+    group = "verification"
+    description = "日常检查跳过尚未发布的 JT1078 模块，始终检查 Maven 发布模块。"
+    val projects = subprojects.filter {
+        isJavaProject(it) && (it.isMavenPublications() || !it.name.startsWith("jt-1078-"))
+    }
+    dependsOn(projects.map { it.tasks.named("checkLicense") })
+}
 // endregion Java
 
 
 // region Maven
+// 根目录保留全项目声明，归档只取公共前言和当前模块的分节。
+val noticeScopes = mapOf(
+    "xtream-codec-base" to "base",
+    "xtream-codec-core" to "core",
+    "xtream-codec-server-reactive" to "server",
+    "jt-808-server-spring-boot-starter-reactive" to "jt808",
+    "jt-808-server-dashboard-spring-boot-starter-reactive" to "dashboard808",
+    "jt-1078-server-spring-boot-starter-reactive" to "jt1078",
+)
+
+fun moduleNotice(path: String, scope: String?): String {
+    val parts = file(path).readText().replace("\r\n", "\n").split("\n===== ")
+    val selected = parts.drop(1).mapNotNull { part ->
+        val scopes = part.substringBefore(" =====\n").split(" ")
+        check(scopes.all { it == "repository" || it in noticeScopes.values }) { "未知许可分节：$scopes" }
+        if (scope in scopes) part.substringAfter(" =====\n").trim() else null
+    }
+    check(scope == null || selected.isNotEmpty()) { "$path 缺少模块声明：$scope" }
+    return (listOf(parts.first().trimEnd()) + selected).joinToString("\n\n", postfix = "\n")
+}
+
+// 归属中的方括号引用决定许可范围。直接截取含分节标识的原文，保留上游空白。
+val sourceAttributions = noticeScopes.values.associateWith { moduleNotice("THIRD-PARTY-SOURCE-NOTICES.txt", it) }
+val moduleSourceLicenses = sourceAttributions.mapValues { (_, text) ->
+    Regex("""\[([\w.-]+\.txt)]""").findAll(text).map { it.groupValues[1] }.toSet()
+}
+check(moduleSourceLicenses.values.flatten().toSet() == sourceGrants.keys) { "源码许可分节与归属引用不一致" }
+
 configure(subprojects) {
     if (!isJavaProject(project)) {
         return@configure
@@ -353,20 +393,40 @@ configure(subprojects) {
         }
     }
 
+    val scope = noticeScopes[project.name]
+    val notices = buildMap {
+        put("NOTICE.txt", moduleNotice("NOTICE", scope))
+        if (scope != null) {
+            put("THIRD-PARTY-SOURCE-NOTICES.txt", sourceAttributions.getValue(scope))
+        }
+        val sections = moduleSourceLicenses[scope].orEmpty()
+        if (sections.isNotEmpty()) {
+            val summary = sourceSummary.substringBefore("===== BEGIN ") +
+                sourceGrants.filterKeys { it in sections }.values.joinToString("\n\n", postfix = "\n") { it.value }
+            put("licenses/source/open_source_licenses.txt", summary)
+        }
+    }
+    val noticeDir = layout.buildDirectory.dir("generated/module-notices")
+    val prepareModuleNotices = tasks.register("prepareModuleNotices") {
+        inputs.property("notices", notices)
+        outputs.dir(noticeDir)
+        doLast {
+            val destination = noticeDir.get().asFile
+            delete(destination)
+            notices.forEach { (name, content) ->
+                val target = destination.resolve(name)
+                target.parentFile.mkdirs()
+                target.writeText(content)
+            }
+        }
+    }
     val projectLicenseMaterials = copySpec {
         from(rootProject.file("LICENSE")) {
             into("META-INF")
             rename { "LICENSE.txt" }
         }
-        from(rootProject.file("NOTICE")) {
+        from(prepareModuleNotices) {
             into("META-INF")
-            rename { "NOTICE.txt" }
-        }
-        from(rootProject.file("THIRD-PARTY-SOURCE-NOTICES.txt")) {
-            into("META-INF")
-        }
-        from(rootProject.file("licenses/source/open_source_licenses.txt")) {
-            into("META-INF/licenses/source")
         }
         if (project.name == "jt-1078-server-spring-boot-starter-reactive") {
             from(rootProject.file("licenses/MPL-2.0.txt")) {

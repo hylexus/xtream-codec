@@ -22,6 +22,8 @@ Original file-level copyright and license notices remain in the adapted files.
 xtream-codec 的修改部分在文件头中单独标明。
 The xtream-codec modifications are identified separately in their headers.
 
+===== jt808 jt1078 dashboard808 =====
+
 其他上游比较快照（审查日期：2026-10-24）
 Further upstream comparison snapshots (reviewed 2026-10-24)
 ---------------------------------------------------------
@@ -33,6 +35,8 @@ complete licenses and notices are consolidated in licenses/source/open_source_li
 
 下文方括号标注该汇总中的分节名称。
 Square brackets below identify sections within that summary.
+
+===== jt1078 =====
 
 matrixy/jtt1078-video-server, Apache License, Version 2.0
 Copyright [2019] [matrixy]
@@ -105,6 +109,8 @@ Snapshot comparison evidence is recorded in build-script/license/README.md.
 完整上游许可证：licenses/source/open_source_licenses.txt [MulanPSL-2.0-sky.txt]。
 Full upstream license: licenses/source/open_source_licenses.txt [MulanPSL-2.0-sky.txt].
 
+===== dashboard808 =====
+
 Micrometer 1.13.0, Apache License, Version 2.0
 Copyright 2017 VMware, Inc.
 DefaultJt808DashboardMetricsService#simpleJvmThreadMetrics 中的线程状态计数
@@ -119,30 +125,40 @@ The compared class lists Jon Schneider and Johnny Lim as upstream class authors.
 The complete comparison NOTICE is retained in
 licenses/source/open_source_licenses.txt [Apache-2.0-Micrometer-NOTICE.txt].
 
+===== base server =====
+
 Spring Boot Admin, Apache License, Version 2.0
 Copyright 2014-2023 the original author or authors.
-提交 1433ca5b8343247075ff775d558c9a82341e2ac6 中的 HttpHeaderFilter、
-InstanceWebProxy、InstanceWebClient、InstanceExchangeFilterFunction 和 IntervalCheck；
+比较提交 / Comparison commit: 1433ca5b8343247075ff775d558c9a82341e2ac6
+
+===== base =====
+
+比较类为 HttpHeaderFilter、InstanceWebProxy、InstanceWebClient、InstanceExchangeFilterFunction，
 以及提交 83db63e82e916357d36b1e6b4d552e1b6506ecc9 中的 reactive/servlet InstancesProxyController。
-Commit 1433ca5b8343247075ff775d558c9a82341e2ac6: HttpHeaderFilter,
-InstanceWebProxy, InstanceWebClient, InstanceExchangeFilterFunction and
-IntervalCheck; commit 83db63e82e916357d36b1e6b4d552e1b6506ecc9:
-reactive/servlet InstancesProxyController.
+Comparison classes include HttpHeaderFilter, InstanceWebProxy, InstanceWebClient,
+InstanceExchangeFilterFunction and the reactive/servlet InstancesProxyController
+at commit 83db63e82e916357d36b1e6b4d552e1b6506ecc9.
 
 适配后的类为 XtreamWebProxyHttpHeaderFilter、XtreamWebProxy、XtreamWebProxyBuiltinFilters、
-XtreamWebProxyExchangeFilter、XtreamWebProxyUtils 和 XtreamIntervalChecker。
+XtreamWebProxyExchangeFilter 和 XtreamWebProxyUtils。
 Adapted as XtreamWebProxyHttpHeaderFilter, XtreamWebProxy,
-XtreamWebProxyBuiltinFilters, XtreamWebProxyExchangeFilter,
-XtreamWebProxyUtils and XtreamIntervalChecker.
+XtreamWebProxyBuiltinFilters, XtreamWebProxyExchangeFilter and XtreamWebProxyUtils.
 
-所比较的 HttpHeaderFilter、InstanceWebProxy、InstanceExchangeFilterFunction 和 IntervalCheck
+所比较的 HttpHeaderFilter、InstanceWebProxy 和 InstanceExchangeFilterFunction
 将 Johannes Edmeier 列为上游类作者。
-The comparison HttpHeaderFilter, InstanceWebProxy,
-InstanceExchangeFilterFunction and IntervalCheck list Johannes Edmeier as
+The comparison HttpHeaderFilter, InstanceWebProxy and
+InstanceExchangeFilterFunction list Johannes Edmeier as
 their upstream class author.
 
 其他比较文件没有作者标签。
 The other compared files have no author tag.
+
+===== server =====
+
+XtreamIntervalChecker 改编自 IntervalCheck，比较类将 Johannes Edmeier 列为作者。
+XtreamIntervalChecker adapts IntervalCheck, which credits Johannes Edmeier.
+
+===== jt808 =====
 
 SmallChi/JT808, MIT License
 Copyright (c) 2018 SmallChi(Koike)
@@ -155,6 +171,8 @@ Message8105CodecSample.java for Java/Netty and project field codecs.
 
 完整上游声明：licenses/source/open_source_licenses.txt [MIT-SmallChi-JT808.txt]。
 Full upstream notice: licenses/source/open_source_licenses.txt [MIT-SmallChi-JT808.txt].
+
+===== jt1078 =====
 
 SmallChi/JT1078, MIT License
 Copyright (c) 2019 SmallChi(Koike)
@@ -198,6 +216,8 @@ The original file header states:
 完整上游声明：licenses/source/open_source_licenses.txt [MIT-maz-g711.txt]。
 Full upstream notice: licenses/source/open_source_licenses.txt [MIT-maz-g711.txt].
 
+===== jt808 jt1078 =====
+
 上述 MIT 声明也保留在适配后的源码文件头中。
 The MIT notices above are also retained in the adapted source file headers.
 
@@ -208,181 +228,201 @@ In Java archives, the license text paths above are under META-INF/.
 The project Apache license statement applies to xtream-codec modifications;
 the upstream notices and permission grants remain intact.
 
-下列 Spring Framework、Spring Boot 和 Reactor 比较类使用 Apache License, Version 2.0；
+===== base core server dashboard808 =====
+
+下列比较类使用 Apache License, Version 2.0；
 参见 LICENSE（在分发归档中为 META-INF/LICENSE.txt）。
-The Spring Framework, Spring Boot and Reactor comparison classes below use
+The comparison classes below use
 the Apache License, Version 2.0; see LICENSE
 (in distribution archives, META-INF/LICENSE.txt).
 
 比较源码归档：
 Comparison source archives:
-- Spring Framework 6.1.8 (spring-core, spring-web, spring-webflux)
+===== base core server =====
+
+- Spring Framework 6.1.8
   https://github.com/spring-projects/spring-framework/tree/v6.1.8
+
+===== dashboard808 =====
+
 - Spring Boot 3.3.0 (spring-boot-actuator)
   https://github.com/spring-projects/spring-boot/tree/v3.3.0
+
+===== server =====
+
 - Reactor Core 3.6.6
   https://github.com/reactor/reactor-core/tree/v3.6.6
 
-1. DispatcherHandlerXtreamMappingDescriptionProvider.java
+===== dashboard808 =====
+
+DispatcherHandlerXtreamMappingDescriptionProvider.java
 本地文件 / Local file: ext/jt/jt-808-server-dashboard-spring-boot-starter-reactive/src/main/java/io/github/hylexus/xtream/codec/ext/jt808/dashboard/actuate/mapping/DispatcherHandlerXtreamMappingDescriptionProvider.java
 上游类 / Upstream class: org.springframework.boot.actuate.web.mappings.reactive.DispatcherHandlersMappingDescriptionProvider
 比较版本 / Comparison version: 3.3.0
 Copyright 2012-2023 the original author or authors.
 上游类作者 / Upstream class authors: Andy Wilkinson
 
-2. XtreamMappingDescriptionProvider.java
+XtreamMappingDescriptionProvider.java
 本地文件 / Local file: ext/jt/jt-808-server-dashboard-spring-boot-starter-reactive/src/main/java/io/github/hylexus/xtream/codec/ext/jt808/dashboard/actuate/mapping/XtreamMappingDescriptionProvider.java
 上游类 / Upstream class: org.springframework.boot.actuate.web.mappings.MappingDescriptionProvider
 比较版本 / Comparison version: 3.3.0
 Copyright 2012-2023 the original author or authors.
 上游类作者 / Upstream class authors: Andy Wilkinson
 
-3. XtreamInternalStringUtils.java
+===== base =====
+
+XtreamInternalStringUtils.java
 本地文件 / Local file: xtream-codec-base/src/main/java/io/github/hylexus/xtream/codec/base/utils/XtreamInternalStringUtils.java
 上游类 / Upstream class: org.springframework.util.StringUtils
 比较版本 / Comparison version: 6.1.8
 Copyright 2002-2024 the original author or authors.
 上游类作者 / Upstream class authors: Rod Johnson; Juergen Hoeller; Keith Donald; Rob Harrop; Rick Evans; Arjen Poutsma; Sam Brannen; Brian Clozel
 
-4. XtreamVersion.java
+===== core =====
+
+XtreamVersion.java
 本地文件 / Local file: xtream-codec-core/src/main/java/io/github/hylexus/xtream/codec/common/XtreamVersion.java
 上游类 / Upstream class: org.springframework.core.SpringVersion
 比较版本 / Comparison version: 6.1.8
 Copyright 2002-2019 the original author or authors.
 上游类作者 / Upstream class authors: Juergen Hoeller
 
-5. XtreamMethodParameter.java
+XtreamMethodParameter.java
 本地文件 / Local file: xtream-codec-core/src/main/java/io/github/hylexus/xtream/codec/common/bean/XtreamMethodParameter.java
 上游类 / Upstream class: org.springframework.core.MethodParameter
 比较版本 / Comparison version: 6.1.8
 Copyright 2002-2023 the original author or authors.
 上游类作者 / Upstream class authors: Juergen Hoeller; Rob Harrop; Andy Clement; Sam Brannen; Sebastien Deleuze; Phillip Webb
 
-6. XtreamExchange.java
+===== server =====
+
+XtreamExchange.java
 本地文件 / Local file: xtream-codec-server-reactive/src/main/java/io/github/hylexus/xtream/codec/server/reactive/spec/XtreamExchange.java
 上游类 / Upstream class: org.springframework.web.server.ServerWebExchange
 比较版本 / Comparison version: 6.1.8
 Copyright 2002-2023 the original author or authors.
 上游类作者 / Upstream class authors: Rossen Stoyanchev
 
-7. XtreamExchangeDecorator.java
+XtreamExchangeDecorator.java
 本地文件 / Local file: xtream-codec-server-reactive/src/main/java/io/github/hylexus/xtream/codec/server/reactive/spec/XtreamExchangeDecorator.java
 上游类 / Upstream class: org.springframework.web.server.ServerWebExchange
 比较版本 / Comparison version: 6.1.8
 Copyright 2002-2023 the original author or authors.
 上游类作者 / Upstream class authors: Rossen Stoyanchev
 
-8. XtreamFilter.java
+XtreamFilter.java
 本地文件 / Local file: xtream-codec-server-reactive/src/main/java/io/github/hylexus/xtream/codec/server/reactive/spec/XtreamFilter.java
 上游类 / Upstream class: org.springframework.web.server.WebFilter
 比较版本 / Comparison version: 6.1.8
 Copyright 2002-2015 the original author or authors.
 上游类作者 / Upstream class authors: Rossen Stoyanchev
 
-9. XtreamFilterChain.java
+XtreamFilterChain.java
 本地文件 / Local file: xtream-codec-server-reactive/src/main/java/io/github/hylexus/xtream/codec/server/reactive/spec/XtreamFilterChain.java
 上游类 / Upstream class: org.springframework.web.server.WebFilterChain
 比较版本 / Comparison version: 6.1.8
 Copyright 2002-2015 the original author or authors.
 上游类作者 / Upstream class authors: Rossen Stoyanchev
 
-10. XtreamHandler.java
+XtreamHandler.java
 本地文件 / Local file: xtream-codec-server-reactive/src/main/java/io/github/hylexus/xtream/codec/server/reactive/spec/XtreamHandler.java
 上游类 / Upstream class: org.springframework.web.server.WebHandler
 比较版本 / Comparison version: 6.1.8
 Copyright 2002-2016 the original author or authors.
 上游类作者 / Upstream class authors: Rossen Stoyanchev
 
-11. XtreamSessionManager.java
+XtreamSessionManager.java
 本地文件 / Local file: xtream-codec-server-reactive/src/main/java/io/github/hylexus/xtream/codec/server/reactive/spec/XtreamSessionManager.java
 上游类 / Upstream class: org.springframework.web.server.session.WebSessionManager
 比较版本 / Comparison version: 6.1.8
 Copyright 2002-2016 the original author or authors.
 上游类作者 / Upstream class authors: Rossen Stoyanchev
 
-12. XtreamHandlerMethod.java
+XtreamHandlerMethod.java
 本地文件 / Local file: xtream-codec-server-reactive/src/main/java/io/github/hylexus/xtream/codec/server/reactive/spec/common/XtreamHandlerMethod.java
 上游类 / Upstream class: org.springframework.web.method.HandlerMethod
 比较版本 / Comparison version: 6.1.8
 Copyright 2002-2024 the original author or authors.
 上游类作者 / Upstream class authors: Arjen Poutsma; Rossen Stoyanchev; Juergen Hoeller; Sam Brannen
 
-13. XtreamDispatchExceptionHandler.java
+XtreamDispatchExceptionHandler.java
 本地文件 / Local file: xtream-codec-server-reactive/src/main/java/io/github/hylexus/xtream/codec/server/reactive/spec/handler/XtreamDispatchExceptionHandler.java
 上游类 / Upstream class: org.springframework.web.reactive.DispatchExceptionHandler
 比较版本 / Comparison version: 6.1.8
 Copyright 2002-2023 the original author or authors.
 上游类作者 / Upstream class authors: Rossen Stoyanchev
 
-14. XtreamHandlerAdapter.java
+XtreamHandlerAdapter.java
 本地文件 / Local file: xtream-codec-server-reactive/src/main/java/io/github/hylexus/xtream/codec/server/reactive/spec/handler/XtreamHandlerAdapter.java
 上游类 / Upstream class: org.springframework.web.reactive.HandlerAdapter
 比较版本 / Comparison version: 6.1.8
 Copyright 2002-2022 the original author or authors.
 上游类作者 / Upstream class authors: Rossen Stoyanchev; Sebastien Deleuze
 
-15. XtreamHandlerMapping.java
+XtreamHandlerMapping.java
 本地文件 / Local file: xtream-codec-server-reactive/src/main/java/io/github/hylexus/xtream/codec/server/reactive/spec/handler/XtreamHandlerMapping.java
 上游类 / Upstream class: org.springframework.web.reactive.HandlerMapping
 比较版本 / Comparison version: 6.1.8
 Copyright 2002-2021 the original author or authors.
 上游类作者 / Upstream class authors: Rossen Stoyanchev; Sebastien Deleuze
 
-16. XtreamHandlerResult.java
+XtreamHandlerResult.java
 本地文件 / Local file: xtream-codec-server-reactive/src/main/java/io/github/hylexus/xtream/codec/server/reactive/spec/handler/XtreamHandlerResult.java
 上游类 / Upstream class: org.springframework.web.reactive.HandlerResult
 比较版本 / Comparison version: 6.1.8
 Copyright 2002-2022 the original author or authors.
 上游类作者 / Upstream class authors: Rossen Stoyanchev
 
-17. XtreamHandlerResultHandler.java
+XtreamHandlerResultHandler.java
 本地文件 / Local file: xtream-codec-server-reactive/src/main/java/io/github/hylexus/xtream/codec/server/reactive/spec/handler/XtreamHandlerResultHandler.java
 上游类 / Upstream class: org.springframework.web.reactive.HandlerResultHandler
 比较版本 / Comparison version: 6.1.8
 Copyright 2002-2022 the original author or authors.
 上游类作者 / Upstream class authors: Rossen Stoyanchev; Sebastien Deleuze
 
-18. XtreamRequestExceptionHandler.java
+XtreamRequestExceptionHandler.java
 本地文件 / Local file: xtream-codec-server-reactive/src/main/java/io/github/hylexus/xtream/codec/server/reactive/spec/handler/XtreamRequestExceptionHandler.java
 上游类 / Upstream class: org.springframework.web.server.WebExceptionHandler
 比较版本 / Comparison version: 6.1.8
 Copyright 2002-2016 the original author or authors.
 上游类作者 / Upstream class authors: Rossen Stoyanchev
 
-19. DefaultXtreamFilterChain.java
+DefaultXtreamFilterChain.java
 本地文件 / Local file: xtream-codec-server-reactive/src/main/java/io/github/hylexus/xtream/codec/server/reactive/spec/impl/DefaultXtreamFilterChain.java
 上游类 / Upstream class: org.springframework.web.server.handler.DefaultWebFilterChain
 比较版本 / Comparison version: 6.1.8
 Copyright 2002-2021 the original author or authors.
 上游类作者 / Upstream class authors: Rossen Stoyanchev
 
-20. DispatcherXtreamHandler.java
+DispatcherXtreamHandler.java
 本地文件 / Local file: xtream-codec-server-reactive/src/main/java/io/github/hylexus/xtream/codec/server/reactive/spec/impl/DispatcherXtreamHandler.java
 上游类 / Upstream class: org.springframework.web.reactive.DispatcherHandler
 比较版本 / Comparison version: 6.1.8
 Copyright 2002-2023 the original author or authors.
 上游类作者 / Upstream class authors: Rossen Stoyanchev; Sebastien Deleuze; Juergen Hoeller
 
-21. ExceptionHandlingXtreamHandler.java
+ExceptionHandlingXtreamHandler.java
 本地文件 / Local file: xtream-codec-server-reactive/src/main/java/io/github/hylexus/xtream/codec/server/reactive/spec/impl/ExceptionHandlingXtreamHandler.java
 上游类 / Upstream class: org.springframework.web.server.handler.ExceptionHandlingWebHandler
 比较版本 / Comparison version: 6.1.8
 Copyright 2002-2023 the original author or authors.
 上游类作者 / Upstream class authors: Rossen Stoyanchev
 
-22. FilteringXtreamHandler.java
+FilteringXtreamHandler.java
 本地文件 / Local file: xtream-codec-server-reactive/src/main/java/io/github/hylexus/xtream/codec/server/reactive/spec/impl/FilteringXtreamHandler.java
 上游类 / Upstream class: org.springframework.web.server.handler.FilteringWebHandler
 比较版本 / Comparison version: 6.1.8
 Copyright 2002-2018 the original author or authors.
 上游类作者 / Upstream class authors: Rossen Stoyanchev
 
-23. XtreamReactorThreadFactory.java
+XtreamReactorThreadFactory.java
 本地文件 / Local file: xtream-codec-server-reactive/src/main/java/io/github/hylexus/xtream/codec/server/reactive/spec/resources/XtreamReactorThreadFactory.java
 上游类 / Upstream class: reactor.core.scheduler.ReactorThreadFactory
 比较版本 / Comparison version: 3.6.6
 Copyright (c) 2018-2021 VMware Inc. or its affiliates, All Rights Reserved.
 上游类作者 / Upstream class authors: Simon Baslé
+
+===== base core server dashboard808 jt808 jt1078 =====
 
 其他源码来源及待核实事项记录于 build-script/license/README.md。
 Other source provenance and outstanding verification items are recorded in
@@ -391,6 +431,8 @@ build-script/license/README.md.
 本归属清单不表示这些待办已解决，也不修改适用的许可证。
 This attribution list does not resolve those outstanding items
 or modify the applicable licenses.
+
+===== jt1078 =====
 
 Symphonia / JT1078 IMA ADPCM
 --------------------------

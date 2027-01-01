@@ -34,11 +34,10 @@ def archive(files):
     return output
 
 
-def fixture(extra=None, missing=None):
-    files = {"META-INF/" + target: (materials.ROOT / source).read_bytes()
-             for source, target in materials.PROJECT.items()}
-    files["META-INF/licenses/source/open_source_licenses.txt"] = \
-        (materials.ROOT / "licenses/source/open_source_licenses.txt").read_bytes()
+def fixture(extra=None, missing=None, scope=None):
+    files = materials.module_materials(scope)
+    if scope:
+        files[materials.MODULE_CLASSES[scope] + ".class"] = b"fixture"
     files.update(extra or {})
     files.pop(missing, None)
     return archive(files)
@@ -79,12 +78,59 @@ def jump3r_application(version="1.0.5"):
 
 
 class DistributionTest(unittest.TestCase):
+    def test_core_only_distributes_its_own_attributions(self):
+        for suffix in (".java", ".class", ".html"):
+            with self.subTest(suffix=suffix):
+                files = materials.module_materials("core")
+                files[materials.MODULE_CLASSES["core"] + suffix] = b"fixture"
+                materials.check_jar(archive(files))
+                text = b"\n".join(files.values())
+                for required in (b"Spring Framework 6.1.8", b"XtreamVersion.java", b"XtreamMethodParameter.java"):
+                    self.assertIn(required, text)
+                for unrelated in (b"jump3r", b"Next UI", b"SmallChi", b"Symphonia", b"Micrometer",
+                                  b"Spring Boot", b"Reactor", b"XtreamInternalStringUtils", b"XtreamExchange"):
+                    self.assertNotIn(unrelated, text)
+                self.assertNotIn(materials.SOURCE_SUMMARY, files)
+                for key in ("META-INF/NOTICE.txt", materials.ATTRIBUTIONS, materials.SOURCE_SUMMARY):
+                    with self.assertRaisesRegex(ValueError, "内容不符|无关"):
+                        materials.check_jar(archive({**files, key: files.get(key, b"") + b"jump3r"}))
+
+    def test_module_source_licenses(self):
+        for scope, expected in (("jt808", {"MIT-SmallChi-JT808.txt"}),
+                                ("dashboard808", {"Apache-2.0-Micrometer-NOTICE.txt"}),
+                                ("jt1078", {"Apache-2.0-matrixy.txt", "MIT-SmallChi-JT1078.txt",
+                                            "MIT-EyerH264Decoder.txt", "MIT-maz-g711.txt", "MulanPSL-2.0-sky.txt"})):
+            with self.subTest(scope=scope):
+                raw = materials.module_materials(scope)[materials.SOURCE_SUMMARY].decode()
+                self.assertEqual(expected, {line.split()[2] for line in raw.splitlines() if line.startswith("===== BEGIN ")})
+
+    def test_nested_core_rejects_another_modules_notice(self):
+        extra = application(["example:dependency:1.0"])
+        extra["BOOT-INF/lib/xtream-codec-core-1.0.jar"] = fixture({
+            materials.ATTRIBUTIONS: materials.module_materials("base")[materials.ATTRIBUTIONS],
+        }, scope="core").getvalue()
+        with self.assertRaisesRegex(ValueError, "xtream-codec-core.*内容不符"):
+            materials.check_jar(fixture(extra))
+
+    def test_shadow_only_includes_attributions_for_bundled_modules(self):
+        extra = application(["ch.qos.logback:logback-core:1.5.32", "ch.qos.logback:logback-classic:1.5.32"], boot=False)
+        for scope in ("core", "base"):
+            extra[materials.MODULE_CLASSES[scope] + ".class"] = b"fixture"
+            for name, body in materials.module_materials(scope).items():
+                extra[name] = extra.get(name, b"") + body
+        materials.check_jar(archive(extra))
+        with self.assertRaisesRegex(ValueError, "缺少 core 原文"):
+            materials.check_jar(archive({**extra, materials.ATTRIBUTIONS: materials.module_materials("base")[materials.ATTRIBUTIONS]}))
+        extra[materials.ATTRIBUTIONS] += materials.module_materials("server")[materials.ATTRIBUTIONS]
+        with self.assertRaisesRegex(ValueError, "无关"):
+            materials.check_jar(archive(extra))
+
     def test_source_summary_must_be_complete(self):
         name = "META-INF/licenses/source/open_source_licenses.txt"
         with self.assertRaisesRegex(ValueError, "缺少"):
-            materials.check_jar(fixture(missing=name))
+            materials.check_jar(fixture(missing=name, scope="jt808"))
         with self.assertRaisesRegex(ValueError, "内容不符"):
-            materials.check_jar(fixture({name: b"omitted"}))
+            materials.check_jar(fixture({name: b"omitted"}, scope="jt808"))
 
     def test_jump3r_notice_and_tool_are_required(self):
         prefix = "META-INF/third-party-sources/jump3r/"
@@ -99,7 +145,7 @@ class DistributionTest(unittest.TestCase):
     def test_plain_library_needs_no_dependency_report_or_summary(self):
         materials.check_jar(fixture({"example/Library.class": b"fixture"}))
         with self.assertRaisesRegex(ValueError, "缺少 META-INF/THIRD-PARTY-SOURCE"):
-            materials.check_jar(fixture(missing="META-INF/THIRD-PARTY-SOURCE-NOTICES.txt"))
+            materials.check_jar(fixture(missing="META-INF/THIRD-PARTY-SOURCE-NOTICES.txt", scope="core"))
 
     def test_duplicate_zip_path(self):
         output = fixture()
@@ -245,6 +291,39 @@ class DistributionTest(unittest.TestCase):
         }).getvalue()
         with self.assertRaisesRegex(ValueError, "缺少 static/dashboard/808/THIRD-PARTY-FRONTEND-NOTICES.txt"):
             materials.check_jar(fixture(extra))
+
+    def test_dashboard_matches_dist_in_library_and_boot(self):
+        prefix = "static/dashboard/808/"
+        notice = b"\n".join((materials.ROOT / name).read_bytes() for name in (
+            "LICENSE", "licenses/frontend/NOTICE.txt", "licenses/frontend/open_source_licenses.txt",
+        ))
+        files = {"index.html": b"<html></html>", materials.NOTICE: notice, "assets/app.js": b"current"}
+        with tempfile.TemporaryDirectory() as temporary, patch.object(materials, "DASHBOARD_DIST", Path(temporary)):
+            dist = Path(temporary)
+            (dist / "assets").mkdir()
+            for name, raw in files.items():
+                (dist / name).write_bytes(raw)
+
+            def dashboard(resources):
+                return fixture({prefix + name: raw for name, raw in resources.items()}, scope="dashboard808")
+
+            materials.check_jar(dashboard(files))
+            for resources, problem in (
+                ({}, "缺少 .*index.html"),
+                ({k: v for k, v in files.items() if k != "assets/app.js"}, "缺少 .*assets/app.js"),
+                ({**files, "assets/app.js": b"changed"}, "内容不符 .*assets/app.js"),
+                ({**files, "assets/old.js": b"stale"}, "多余.*assets/old.js"),
+            ):
+                with self.subTest(problem=problem), self.assertRaisesRegex(ValueError, problem):
+                    materials.check_jar(dashboard(resources))
+            boot = application(["example:dependency:1.0"])
+            nested = "BOOT-INF/lib/jt-808-server-dashboard-spring-boot-starter-reactive-1.0.jar"
+            boot[nested] = dashboard({**files, "old.svg": b"stale"}).getvalue()
+            with self.assertRaisesRegex(ValueError, "BOOT-INF/lib/.*多余.*old.svg"):
+                materials.check_jar(fixture(boot))
+            (dist / "index.html").unlink()
+            with self.assertRaisesRegex(ValueError, "dist.*index.html"):
+                materials.check_jar(dashboard(files))
 
 
 class FrontendMaterialsTest(unittest.TestCase):

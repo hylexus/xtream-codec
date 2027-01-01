@@ -7,8 +7,8 @@ This file collects supplemental licenses and attributions for application distri
 各应用共用本文件，以下材料仅适用于实际包含的相应组件；列出某组件不代表每个应用都使用它。依赖 JAR 自带的许可与 NOTICE 继续保留在 Boot 嵌套 JAR 或 Shadow 合并资源中。
 Applications share this file. Each section applies only where the corresponding component is included; listing a component does not mean every application uses it. Licenses and notices supplied by dependency JARs remain in Boot's nested JARs or Shadow's merged resources.
 
-仅声明独立依赖的普通类库不附带本汇总。复制或改编源码的声明、前端许可及 ADPCM/jump3r 的特殊材料分别保留。
-Ordinary libraries that only declare independent dependencies do not include this collection. Notices for copied or adapted source, frontend licenses and special ADPCM/jump3r materials are retained separately.
+仅声明独立依赖的普通类库不附带本汇总。其他适用的声明、许可和源码材料单独分发。
+Ordinary libraries that only declare independent dependencies do not include this collection. Other applicable notices, licenses and source materials are distributed separately.
 
 以下原文保留原始版权、许可和免责措辞；作者名单表示上游归属，不表示参与或背书 xtream-codec。
 The texts below retain their original copyrights, licenses and disclaimers. Author lists identify upstream attribution, without implying participation in or endorsement of xtream-codec.

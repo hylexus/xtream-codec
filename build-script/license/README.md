@@ -9,7 +9,7 @@ Ordinary third-party JARs are maintained using upstream POMs, official licenses,
 
 | 范围 | 材料与更新方式 |
 | --- | --- |
-| 普通、源码和 Javadoc JAR | 项目 LICENSE、NOTICE、源码归属声明及 `licenses/source/open_source_licenses.txt`；不复制独立依赖的许可清单或完整源码 |
+| 普通、源码和 Javadoc JAR | 项目 LICENSE 和本模块 NOTICE，按需附带本模块的源码归属与许可原文。独立依赖通过其自身归档分发材料 |
 | Boot/Shadow 应用 | Boot 保留原始嵌套 JAR，Shadow 保留、合并上游许可与声明；必要补充集中于 `licenses/jvm/open_source_licenses.txt`，各节仅适用于实际包含的组件，打包追加实际 EPL 版本的完整源码下载地址 |
 | ADPCM 与 jump3r | ADPCM 随模块携带 MPL-2.0 和实际 Java 源码。捆绑 jump3r 的 Boot 和 Shadow 应用携带匹配源码、LGPL、上游声明和重建工具。该工具也支持替换符合条件的 Spring Boot JAR 内的嵌套库 |
 | 前端 | `frontend-notices.mjs` 按实际输出模块及加载样式自动生成许可全文；少量缺失正文在 `licenses/frontend/open_source_licenses.txt` 按包名和 MIT 声明补充，不绑定精确版本，未知缺失许可仍使构建失败 |
@@ -21,6 +21,23 @@ Application materials follow Spring Boot CLI's consolidated organization. Update
 默认源码许可头独立维护于 `license-header`，ADPCM 和 sky 专用头集中于 `headers.txt` 的两个分节，MIT 等专用头从源码许可汇总提取，不能用项目统一头覆盖上游声明。`.gitattributes` 保留上游原文的换行和空白。许可内容索引见 [`THIRD-PARTY-MATERIALS.md`](../../THIRD-PARTY-MATERIALS.md)。
 
 前端生成器同时纳入工具注入的辅助代码和生成样式。完整相同的正文只输出一次，每个包仍保留名称、版本、文件及正文引用；版权或条款不同的正文分别保留。空入口和完全移除的纯转导出不纳入。双语说明在生成器及来源材料维护，不手工修改 dist；后端复制静态资源时保留 `THIRD-PARTY-FRONTEND-NOTICES.txt`。
+
+### Java 模块声明
+
+仓库根 `NOTICE` 和 `THIRD-PARTY-SOURCE-NOTICES.txt` 保留全项目汇总。首个分节之前是公共前言，`===== base core server =====` 表示后续内容适用于列出的模块，直到下一处分节。`repository` 仅用于仓库说明。分节标记不会写入 JAR。
+
+| 标识 | 模块 | 源码归属 |
+| --- | --- | --- |
+| `base` | xtream-codec-base | Spring Framework 字符串工具、Spring Boot Admin 代理 |
+| `core` | xtream-codec-core | Spring Framework 的 SpringVersion 和 MethodParameter |
+| `server` | xtream-codec-server-reactive | Spring Framework、Spring Boot Admin 间隔检查、Reactor |
+| `jt808` | JT/T 808 starter | SmallChi/JT808 |
+| `dashboard808` | JT/T 808 Dashboard starter | Spring Boot Actuator、Micrometer |
+| `jt1078` | JT/T 1078 starter | matrixy、SmallChi 及镜像、EyerH264Decoder、maz-g711、sky、Symphonia |
+
+Gradle 的 `prepareModuleNotices` 任务将适用声明写入各模块的 `build/generated/module-notices/`。源码归属中形如 `[MIT-SmallChi-JT808.txt]` 的引用会选取 `licenses/source/open_source_licenses.txt` 中同名的完整原文。无引用时不打包该汇总。没有适用源码归属的模块只分发项目 LICENSE 和 NOTICE 前言。前端材料跟随 UI，Boot 保留嵌套模块的声明，Studio Shadow 合并 Base 和 Core 的声明。
+
+新增改编来源时，更新根声明及其适用标识。新模块在根构建的 `noticeScopes` 登记，并在 `check-materials.py` 中选取能在二进制、源码和 Javadoc 三种归档中识别模块的公开类型（`MODULE_CLASSES`）。如有补充许可，同步维护独立核对用的 `SOURCE_SECTIONS`。校验工具按归档内容识别模块，检查缺失、篡改和混入其他模块的声明。
 
 ## 本地与 CI 核对
 
@@ -56,6 +73,7 @@ python3 -B build-script/license/check-materials.py --preview-assets
 ```sh
 mise exec -- ./gradlew \
   :xtream-codec-base:jar :xtream-codec-base:sourcesJar :xtream-codec-base:javaDocJar \
+  :xtream-codec-core:jar :xtream-codec-core:sourcesJar :xtream-codec-core:javaDocJar \
   :ext:jt:jt-1078-server-spring-boot-starter-reactive:jar \
   :quick-start:jt:jt-1078-server-quick-start-nonblocking:jar \
   :quick-start:jt:jt-1078-server-quick-start-nonblocking:bootJar \
@@ -66,6 +84,7 @@ mise exec -- ./gradlew \
 
 python3 -B build-script/license/check-materials.py --jar \
   xtream-codec-base/build/libs/*.jar \
+  xtream-codec-core/build/libs/*.jar \
   ext/jt/jt-1078-server-spring-boot-starter-reactive/build/libs/*.jar \
   quick-start/jt/jt-1078-server-quick-start-nonblocking/build/libs/*.jar \
   xtream-codec-studio-app/build/libs/*.jar \
@@ -76,7 +95,16 @@ python3 -B build-script/license/check-materials.py --jar \
 
 `--jar` 和 `--frontend` 均接受多个路径。Windows PowerShell 应传入展开后的实际路径；目录有多个版本时，明确指定拟分发版本。核对覆盖项目和源码许可全文、ZIP 路径唯一性、应用补充及 EPL 地址、Jakarta 原声明、ADPCM 对应源码，以及 jump3r 匹配源码校验、声明和工具；普通库不要求携带独立依赖材料。
 
-JAR 中的前端入口 `index.html` 须与 `THIRD-PARTY-FRONTEND-NOTICES.txt` 同目录，该检查也覆盖 Boot 嵌套的 JT808 Dashboard JAR。CI 会确认两份 JT808 Quick Start Boot JAR 的 Quick Start 和嵌套 Dashboard 入口存在，再核对其许可材料，并将 JT1078 Quick Start Boot 和 Studio Shadow JAR 中的汇总与对应 `dist` 文件逐字节比较。
+JAR 中的前端入口 `index.html` 须与 `THIRD-PARTY-FRONTEND-NOTICES.txt` 同目录。CI 核对五个 Maven 发布模块的主包、源码包和 Javadoc 包，检查两份 JT808 Quick Start Boot JAR 的前端及嵌套 Dashboard，并将 JT1078 Quick Start Boot 和 Studio Shadow JAR 中的汇总与对应 `dist` 文件逐字节比较。
+
+JT808 Dashboard 启用前端构建后，每次复制前都会清空 `src/main/resources` 与 `build/resources/main` 下的 `static/dashboard/808/` 专用生成目录，不要在这些目录手工存放资源。使用 `--jar` 核对 Dashboard 主包或含它的 Boot 包时，须保留同次构建的 `ext/jt/jt-808-server-dashboard-ui/dist/`。校验要求入口和许可汇总齐全，并逐文件比较整个目录的相对路径及内容，旧文件、缺失文件或内容差异都会导致失败。
+
+```sh
+mise exec -- ./gradlew :ext:jt:jt-808-server-dashboard-spring-boot-starter-reactive:jar \
+  -Pxtream.frontend.build.jt-808-server-dashboard-ui.enabled=true
+python3 -B build-script/license/check-materials.py --jar \
+  ext/jt/jt-808-server-dashboard-spring-boot-starter-reactive/build/libs/*.jar
+```
 
 ### 工具测试与 CI
 
@@ -87,7 +115,11 @@ mise exec -- node --test build-script/license/frontend-notices.test.mjs
 
 CI 显式指定该 Python 测试文件，不自动发现同目录的 `test_*.py`。测试覆盖原有材料缺失、损坏、分发边界、版本变化、字体与模板，以及统一入口的模式选择和错误退出。
 
-`.github/workflows/license-materials.yml` 的 `materials` 任务运行测试、完整前端流程及代表性 Java 归档核对，并尝试上传 `frontend-license-check-logs`。`dependency-policy` 仅在手动触发时运行全模块元数据政策并上传报告；日常 PR/push 不运行这个重复政策门禁。验证结果及日志仅对应当次源码、依赖和产物，不消除下文的来源待办。
+`.github/workflows/license-materials.yml` 的 `materials` 任务运行测试、完整前端流程及代表性 Java 归档核对，并尝试上传 `frontend-license-check-logs`。JT1078 归档及 jump3r 分发材料仍在核对范围内。
+
+`dependency-policy` 在 PR、推送到 `develop` 和默认手动运行时执行 `:enforceCiLicenses`。它仅跳过名称以 `jt-1078-` 开头且未列入 `mavenPublications` 的 Java 模块。发布模块始终参与检查，其他模块引入 jump3r 也会触发失败。
+
+手动运行时勾选 `full_policy` 可改为执行全量 `:enforceLicenses`。当前 JT1078 的 jump3r 仍待审，全量检查会报告失败。两种模式即使检查失败也会尝试上传 `dependency-license-reports`，可下载其中的 JSON 定位未匹配项。
 
 ## 依赖政策检查
 
@@ -96,10 +128,12 @@ CI 显式指定该 Python 测试文件，不自动发现同目录的 `test_*.py`
 | `:模块:checkLicenses`（复数） | 源码许可头，由 Forge Licenser 检查 |
 | `:模块:generateLicenseReport` | 按实际运行时依赖的上游元数据生成报告 |
 | `:模块:checkLicense`（单数）或 `:模块:enforceLicenses` | 按 `allowed-licenses.json` 检查元数据中的许可名称 |
+| `:enforceCiLicenses` | 日常检查，跳过未列入 Maven 发布清单的 JT1078 模块 |
 | `:enforceLicenses` | 汇总所有 Java 子模块的元数据政策检查 |
 
 ```sh
 mise exec -- ./gradlew :xtream-codec-base:generateLicenseReport --no-parallel
+mise exec -- ./gradlew :enforceCiLicenses --continue --no-parallel
 mise exec -- ./gradlew :enforceLicenses --continue --no-parallel
 ```
 

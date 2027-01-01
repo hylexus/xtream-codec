@@ -8,12 +8,22 @@
 
 ### Requirement: Java 归档许可材料
 
-系统 SHALL 在普通、源码和 Javadoc JAR 的 META-INF 中包含与仓库原文一致的 LICENSE.txt、NOTICE.txt、THIRD-PARTY-SOURCE-NOTICES.txt。普通类库 SHALL 不因声明独立依赖而复制其许可清单或完整源码；依赖报告 SHALL 保留显式生成入口。
+系统 SHALL 在普通、源码和 Javadoc JAR 的 META-INF 中包含完整 LICENSE.txt 和模块 NOTICE.txt。THIRD-PARTY-SOURCE-NOTICES.txt 及 licenses/source/open_source_licenses.txt SHALL 仅收录本模块适用的完整归属及许可分节，无适用内容时省略对应文件。普通类库 SHALL 不因声明独立依赖而复制其许可清单或完整源码；依赖报告 SHALL 保留显式生成入口。
 
 #### Scenario: 独立获取发布归档
 
 - **WHEN** 用户构建普通、源码或 Javadoc JAR
 - **THEN** 每个归档均包含完整的项目许可证与归属声明，依赖报告不覆盖项目 NOTICE
+
+#### Scenario: 单独引入 Core
+
+- **WHEN** 获取 Core 的三类归档
+- **THEN** 各归档保留 Spring Framework 的转载声明和两个改编类的作者归属，不包含前端、音视频、jump3r 或其他模块的源码声明
+
+#### Scenario: 检查模块归档的适用范围
+
+- **WHEN** 应有分节缺失、原文损坏或混入无关模块声明
+- **THEN** 归档校验失败，Boot 内的项目依赖分别核对，Studio Shadow 保留实际合并的模块归属
 
 ### Requirement: 聚合归档保留第三方声明
 
@@ -218,8 +228,13 @@
 
 #### Scenario: 日常 CI 与显式政策检查
 
-- **WHEN** 日常 PR/push 运行许可材料 workflow
-- **THEN** 运行材料验证，元数据政策仅在手动触发时独立执行；显式检查仍报告未匹配项，jump3r 已知疑问不因材料齐全而消除
+- **WHEN** PR、向 develop 推送或默认手动运行许可材料 workflow
+- **THEN** 保留完整的材料验证，依赖许可检查仅跳过名称以 `jt-1078-` 开头且未列入 Maven 发布清单的 Java 模块，范围内的未匹配依赖仍使检查失败
+
+#### Scenario: 手动全量检查
+
+- **WHEN** 手动运行时勾选 `full_policy`
+- **THEN** 检查全部 Java 模块，包括 JT1078，未匹配的 jump3r 使任务失败，两种模式在失败时都尝试上传报告
 
 ### Requirement: 应用保留上游许可与必要补充
 
@@ -267,6 +282,11 @@
 
 - **WHEN** 普通、Boot 或 Shadow JAR 的 UI 资源目录中有 `index.html`，包括 Boot 嵌套的 Dashboard JAR
 - **THEN** 核对命令要求同目录完整的 `THIRD-PARTY-FRONTEND-NOTICES.txt`，CI 验证至少一个实际包含该入口的 Boot JAR
+
+#### Scenario: JT808 Dashboard 静态资源与生产构建一致
+
+- **WHEN** 启用 JT808 Dashboard 前端构建，并核对其主包或 Boot 中嵌套的 Dashboard 包
+- **THEN** 复制前清空专用生成目录，归档核对要求 `static/dashboard/808/` 与同次 `dist/` 的全部文件路径和内容一致，缺少入口、许可汇总或出现历史文件时失败并指出路径
 
 #### Scenario: 归档中的前端许可与构建产物不一致
 

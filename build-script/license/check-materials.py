@@ -21,9 +21,26 @@ from zipfile import BadZipFile, ZipFile
 
 
 ROOT = Path(__file__).resolve().parents[2]
-PROJECT = {"LICENSE": "LICENSE.txt", "NOTICE": "NOTICE.txt",
-           "THIRD-PARTY-SOURCE-NOTICES.txt": "THIRD-PARTY-SOURCE-NOTICES.txt"}
+ATTRIBUTIONS = "META-INF/THIRD-PARTY-SOURCE-NOTICES.txt"
+SOURCE_SUMMARY = "META-INF/licenses/source/open_source_licenses.txt"
+# 按实际归档中的公开类型识别模块，兼容重命名、嵌套 JAR 和 Javadoc。
+PACKAGE = "io/github/hylexus/xtream/codec/"
+MODULE_CLASSES = {
+    "base": PACKAGE + "base/utils/XtreamInternalStringUtils",
+    "core": PACKAGE + "common/XtreamVersion",
+    "server": PACKAGE + "server/reactive/spec/XtreamExchange",
+    "jt808": PACKAGE + "ext/jt808/builtin/messages/response/sample8105/codec/Message8105CodecSample",
+    "dashboard808": PACKAGE + "ext/jt808/dashboard/service/impl/DefaultJt808DashboardMetricsService",
+    "jt1078": PACKAGE + "ext/jt1078/codec/Jt1078ByteToMessageDecoder",
+}
+SOURCE_SECTIONS = {
+    "jt808": {"MIT-SmallChi-JT808.txt"},
+    "dashboard808": {"Apache-2.0-Micrometer-NOTICE.txt"},
+    "jt1078": {"Apache-2.0-matrixy.txt", "MIT-EyerH264Decoder.txt", "MIT-SmallChi-JT1078.txt",
+               "MIT-maz-g711.txt", "MulanPSL-2.0-sky.txt"},
+}
 NOTICE = "THIRD-PARTY-FRONTEND-NOTICES.txt"
+DASHBOARD_DIST = ROOT / "ext/jt/jt-808-server-dashboard-ui/dist"
 FRONTEND_ENTRY = re.compile(r"(?:BOOT-INF/classes/)?(?:ui|static(?:/[^/]+)*)/index\.html")
 ADPCM = "ext/jt/jt-1078-server-spring-boot-starter-reactive/src/main/java/" \
         "io/github/hylexus/xtream/codec/ext/jt1078/codec/audio/impl/adpcm/AdpcmImaJt1078AudioCodec.java"
@@ -120,19 +137,71 @@ def check_application(jar, boot):
                         f"缺少 Shadow EPL 源码地址：{artifact}")
 
 
+def module_notice(name, scope):
+    parts = re.split(r"^===== ([a-z0-9 ]+) =====$", (ROOT / name).read_text(encoding="utf-8"), flags=re.M)
+    selected = [body.strip() for tags, body in zip(parts[1::2], parts[2::2]) if scope in tags.split()]
+    require(not scope or selected, f"{name} 缺少模块声明：{scope}")
+    return ("\n\n".join([parts[0].rstrip(), *selected]) + "\n").encode()
+
+
+def module_materials(scope):
+    files = {"META-INF/LICENSE.txt": (ROOT / "LICENSE").read_bytes(),
+             "META-INF/NOTICE.txt": module_notice("NOTICE", scope)}
+    if scope:
+        files[ATTRIBUTIONS] = module_notice("THIRD-PARTY-SOURCE-NOTICES.txt", scope)
+    if scope in SOURCE_SECTIONS:
+        raw = (ROOT / "licenses/source/open_source_licenses.txt").read_bytes()
+        sections = {m[1].decode(): m[0] for m in re.finditer(
+            rb"^===== BEGIN (.+?) =====\n.*?^===== END \1 =====$", raw, re.M | re.S)}
+        expected = SOURCE_SECTIONS[scope]
+        require(expected <= sections.keys(), f"缺少源码许可原文：{expected - sections.keys()}")
+        files[SOURCE_SUMMARY] = raw.split(b"===== BEGIN ", 1)[0] + b"\n\n".join(
+            body for key, body in sections.items() if key in expected) + b"\n"
+    return files
+
+
+def check_module_materials(jar, names, aggregate):
+    scopes = [scope for scope, path in MODULE_CLASSES.items()
+              if any(path + ext in names for ext in (".class", ".java", ".html"))]
+    require(aggregate or len(scopes) <= 1, f"普通归档混入其他模块：{scopes}")
+    required = set()
+    remaining = jar.read(ATTRIBUTIONS) if aggregate and ATTRIBUTIONS in names else b""
+    for scope in scopes or [None]:
+        for entry, content in module_materials(scope).items():
+            required.add(entry)
+            if aggregate:
+                require(entry in names and content in jar.read(entry), f"合并归档缺少 {scope} 原文：{entry}")
+                if entry == ATTRIBUTIONS:
+                    remaining = remaining.replace(content, b"", 1)
+            else:
+                exact(jar, entry, content)
+    require(not remaining.strip(), "合并归档混入无关的源码归属")
+    for entry in {ATTRIBUTIONS, SOURCE_SUMMARY} - required:
+        require(entry not in names, f"混入无关的源码材料：{entry}")
+
+
+def check_dashboard_dist(jar, names):
+    prefix = "static/dashboard/808/"
+    for name in ("index.html", NOTICE):
+        require((DASHBOARD_DIST / name).is_file(), f"Dashboard dist 缺少 {DASHBOARD_DIST / name}")
+        require(prefix + name in names, f"缺少 {prefix + name}")
+    expected = {prefix + path.relative_to(DASHBOARD_DIST).as_posix(): path
+                for path in DASHBOARD_DIST.rglob("*") if path.is_file()}
+    actual = {name for name in names if name.startswith(prefix) and not name.endswith("/")}
+    extra = sorted(actual - expected.keys())
+    require(not extra, f"Dashboard 多余文件：{', '.join(extra)}")
+    for entry, path in sorted(expected.items()):
+        exact(jar, entry, path.read_bytes())
+
+
 def check_jar(path):
     with ZipFile(path) as jar:
         names = set(jar.namelist())
         require(len(names) == len(jar.namelist()), "ZIP 包含重复路径")
         aggregate = "ch/qos/logback/core/Appender.class" in names
-        for source, target in PROJECT.items():
-            entry = "META-INF/" + target
-            require(entry in names, f"缺少 {entry}")
-            expected = (ROOT / source).read_bytes()
-            require(expected in jar.read(entry) if aggregate else expected == jar.read(entry),
-                    f"项目原文不完整：{entry}")
-        exact(jar, "META-INF/licenses/source/open_source_licenses.txt",
-              (ROOT / "licenses/source/open_source_licenses.txt").read_bytes())
+        check_module_materials(jar, names, aggregate)
+        if MODULE_CLASSES["dashboard808"] + ".class" in names:
+            check_dashboard_dist(jar, names)
         for entry in sorted(names):
             if FRONTEND_ENTRY.fullmatch(entry):
                 notice = entry.removesuffix("index.html") + NOTICE
@@ -146,7 +215,8 @@ def check_jar(path):
 
         adpcm_class = "io/github/hylexus/xtream/codec/ext/jt1078/codec/audio/impl/adpcm/AdpcmImaJt1078AudioCodec.class"
         source_name = "META-INF/third-party-sources/adpcm/" + adpcm_class.removesuffix(".class") + ".java"
-        if adpcm_class in names or "BOOT-INF/classes/" + adpcm_class in names or source_name in names:
+        if any(adpcm_class.removesuffix(".class") + ext in names for ext in (".class", ".java", ".html")) \
+                or "BOOT-INF/classes/" + adpcm_class in names or source_name in names:
             exact(jar, source_name, (ROOT / ADPCM).read_bytes())
             exact(jar, "META-INF/licenses/MPL-2.0.txt", (ROOT / "licenses/MPL-2.0.txt").read_bytes())
 
@@ -160,8 +230,7 @@ def check_jar(path):
             check_checksums(jar, jump_prefix)
         for entry in names:
             if entry.endswith(".jar") and entry.startswith((
-                "BOOT-INF/lib/jt-1078-server-spring-boot-starter-reactive-",
-                "BOOT-INF/lib/jt-808-server-dashboard-spring-boot-starter-reactive-",
+                "BOOT-INF/lib/xtream-codec-", "BOOT-INF/lib/jt-1078-server-", "BOOT-INF/lib/jt-808-server-",
             )):
                 try:
                     check_jar(io.BytesIO(jar.read(entry)))

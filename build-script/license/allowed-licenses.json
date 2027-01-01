@@ -53,6 +53,9 @@
     },
     {
       "moduleLicense": "\\QEclipse Public License - v 2.0\\E"
+    },
+    {
+      "moduleLicense": "\\QEPL-2.0\\E"
     }
   ]
 }

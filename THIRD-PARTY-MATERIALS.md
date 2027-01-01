@@ -24,7 +24,7 @@
 - [`source/open_source_licenses.txt`](licenses/source/open_source_licenses.txt)：七份复制源码的许可与声明，
   包含四份 MIT、matrixy Apache 声明、sky Mulan 双语全文及 Micrometer NOTICE。
   原文按分节保留，许可头检查从中提取适用内容；ldming 镜像沿用 SmallChi MIT。
-  该文件随 Java 归档分发，独立前端不附带。固定来源与证据限制见
+  Java 归档仅携带本模块源码归属所引用的完整分节，无引用时省略该文件。独立前端不附带。固定来源与证据限制见
   [`build-script/license/README.md`](build-script/license/README.md)，不维护额外审查 JSON 或逐文件哈希清单。
 - 文档手工分发的 Font Awesome 6.7.1 字体，其原始完整许可位于
   `docs/src/.vuepress/public/webfonts/LICENSE.txt`，字体适用其中 SIL OFL 1.1 部分。

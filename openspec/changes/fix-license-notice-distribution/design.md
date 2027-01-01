@@ -44,11 +44,11 @@
 
 ## Risks / Trade-offs
 
-- 复制源码的七份完整原文集中于 `licenses/source/open_source_licenses.txt`，用原文件名作分节标识；许可头任务从该文件提取对应原文，不改变现有版权和许可头。所有 Java 归档只携带此汇总，不携带审查 JSON。固定比较来源及限制保留在现有说明，删除 provenance.json 及重复哈希清单；合并不表示解决已有来源疑问。LGPL-2.1 和 MPL-2.0 全文继续单独保留，前端与 JVM 的现有轻量组织不变。
+- 复制源码的七份完整原文集中于 `licenses/source/open_source_licenses.txt`，用原文件名作分节标识。许可头任务和归档复用这些分节，不改变现有版权和许可头。根 NOTICE 和源码归属按适用模块分节，Gradle 按模块选择，检查工具从实际归档内容独立核对。没有适用分节时省略对应附加文件。Boot 保留嵌套模块声明，Studio Shadow 合并 Base 和 Core 声明。固定比较来源及限制保留在现有说明，不恢复审查 JSON。LGPL-2.1 和 MPL-2.0 全文继续按原规则单独保留，前端与 JVM 补充材料的分发方式不变。
 
 - 应用为实际版本的 Logback、Jakarta Annotation API 和 AspectJ Weaver 提供完整对应源码的 Maven Central URL，明确 EPL-2.0 选择，保留上游原许可和声明。缺少可阅读许可的 Logback 补充官方 EPL-2.0 全文，不再下载、复制整份 EPL 源码包。
 - JVM 项目说明继续中英对照；删除独立依赖的 reviewed.json、源码头索引、分目录补充材料及映射，不把同样的审查负担移到别的目录。共用汇总不是完整依赖清单，列出某组件不代表每个应用都包含它。升级依据上游许可、变更记录和发行材料更新适用段落，没有逐版本人工放行门禁；具体矛盾、依赖修改及重新打包另行调查。
-- 分发核对脚本检查实际归档的项目原文、复制源码材料、应用必要补充、EPL 源码地址和 ZIP 路径唯一性；ADPCM/jump3r 的特殊要求保留。元数据政策改为本地或手动 workflow 显式运行，日常 CI 运行材料检查。
+- 分发核对脚本检查实际归档的项目原文、复制源码材料、应用必要补充、EPL 源码地址和 ZIP 路径唯一性；ADPCM/jump3r 的特殊要求保留。日常 `:enforceCiLicenses` 仅跳过名称以 `jt-1078-` 开头且未列入 `mavenPublications` 的 Java 模块，与全量 `:enforceLicenses` 共用各模块的 `checkLicense`。
 - 图片内嵌数据提取到本地构建目录，预览清单用于维护者核对；存在源图、软件元数据或 Git 提交记录均不独自证明原创。删除确认未引用的 Vite 图标后核对生产产物。
 
 - NOTICE 和 THIRD-PARTY-SOURCE-NOTICES.txt 的项目说明以完整句子或完整意思为单位做中英对照，每组之间空行；英文保持原意，版权行、名称、标识符、路径和 URL 保留原样。逐文件对应关系使用中英字段标签，字段值只列一次。Spring Framework/Boot 转载声明和 G711 源码头引用整体保留，不在原文中插入翻译。上游作者归属另明确说明不是本项目贡献者名单，尚未核实的范围也同步翻译；不新增语言优先规则。
@@ -61,7 +61,7 @@
 - 声明页说明可如实注明“本项目使用了 xtream-codec”并附项目链接，宣传应准确说明与项目的关系。适用的版权、许可和归属要求见各许可证。
 - 代表性 Boot 和 Shadow JAR 中的前端许可汇总直接与同次构建生成的 dist 文件逐字节比较。
 - docs 字体保持 Font Awesome Free 6.7.1，使用 npm 官方固定包中三个 WOFF2 的原始字节，沿用现有本地文件名和 CSS 引用。字体目录的双语 README.txt 保留版本、官方来源、归档成员、OFL 适用范围和分发条件，随 public 目录复制并显式纳入 docs 汇总，上游完整复合 LICENSE 原文保留。移除 static-assets.json 及固定字体、许可审查哈希门禁，升级时同步更新来源说明和原始许可。
-- 八个前端由标准库 Python 脚本统一调度，复用既有产物核对函数及前端收集器检查。默认逐项执行 pnpm install --frozen-lockfile 和生产构建，日志保存在忽略的 build 目录；任一步失败返回非零状态，缺失产物不跳过。docs 根据 CSS 中的 WOFF2 引用核对仓库与站点副本，LICENSE/README 全文必须出现在汇总，两个 Dashboard 保留模板许可。提供 --skip-install 和 --check-only 供本地明确选择，后者不证明重新构建。CI 使用无跳过参数的同一脚本，保留 JVM 归档核对，独立依赖政策仅在手动 workflow 时运行。
+- 八个前端由标准库 Python 脚本统一调度，复用既有产物核对函数及前端收集器检查。默认逐项执行 pnpm install --frozen-lockfile 和生产构建，日志保存在忽略的 build 目录；任一步失败返回非零状态，缺失产物不跳过。docs 根据 CSS 中的 WOFF2 引用核对仓库与站点副本，LICENSE/README 全文必须出现在汇总，两个 Dashboard 保留模板许可。提供 --skip-install 和 --check-only 供本地明确选择，后者不证明重新构建。CI 使用无跳过参数的同一脚本，保留 JVM 归档核对。依赖政策任务默认执行日常检查，手动勾选 `full_policy` 时检查全部 Java 模块。
 
 - [缓存版本不等于最初复制版本] → 记录核对版本及限制，保留现有来源与修改说明，不虚构精确复制版本。
 - [前端和音视频来源核实仍有缺口] → 审查文档列出具体文件、验证依据及下一步，不宣称完整合规。

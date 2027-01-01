@@ -2,6 +2,11 @@ name: License materials and dependency policy
 
 on:
   workflow_dispatch:
+    inputs:
+      full_policy:
+        description: '检查全部 Java 模块（包含 JT1078，当前 jump3r 待审会导致失败）'
+        type: boolean
+        default: false
   pull_request:
   push:
     branches: [develop]
@@ -36,6 +41,10 @@ jobs:
       - name: Build representative archives
         run: |
           ./gradlew :xtream-codec-base:jar :xtream-codec-base:sourcesJar :xtream-codec-base:javaDocJar \
+            :xtream-codec-core:jar :xtream-codec-core:sourcesJar :xtream-codec-core:javaDocJar \
+            :xtream-codec-server-reactive:jar :xtream-codec-server-reactive:sourcesJar :xtream-codec-server-reactive:javaDocJar \
+            :ext:jt:jt-808-server-spring-boot-starter-reactive:{jar,sourcesJar,javaDocJar} \
+            :ext:jt:jt-808-server-dashboard-spring-boot-starter-reactive:{jar,sourcesJar,javaDocJar} \
             :ext:jt:jt-1078-server-spring-boot-starter-reactive:jar \
             :quick-start:jt:jt-1078-server-quick-start-nonblocking:jar \
             :quick-start:jt:jt-1078-server-quick-start-nonblocking:bootJar \
@@ -77,6 +86,10 @@ jobs:
           done
           python3 -B build-script/license/check-materials.py --jar \
             xtream-codec-base/build/libs/*.jar \
+            xtream-codec-core/build/libs/*.jar \
+            xtream-codec-server-reactive/build/libs/*.jar \
+            ext/jt/jt-808-server-spring-boot-starter-reactive/build/libs/*.jar \
+            ext/jt/jt-808-server-dashboard-spring-boot-starter-reactive/build/libs/*.jar \
             ext/jt/jt-1078-server-spring-boot-starter-reactive/build/libs/*.jar \
             "$jt1078_libs"/*.jar \
             quick-start/jt/jt-808-server-quick-start-with-storage-blocking/build/libs/jt-808-server-quick-start-with-storage-blocking.jar \
@@ -93,7 +106,6 @@ jobs:
           path: build/reports/frontend-license-checks/*.log
 
   dependency-policy:
-    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -102,8 +114,11 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@017a9effdb900e5b5b2fddfb590a105619dca3c3
-      # 元数据政策按需运行；已知 jump3r 待审仍会使此显式检查失败。
-      - name: Check actual runtime dependency policy
+      - name: Check runtime licenses except unpublished JT1078 modules
+        if: ${{ !inputs.full_policy }}
+        run: ./gradlew :enforceCiLicenses --continue --no-parallel
+      - name: Check runtime licenses for all Java modules
+        if: inputs.full_policy
         run: ./gradlew :enforceLicenses --continue --no-parallel
       - name: Upload policy evidence
         if: always()
@@ -111,3 +126,4 @@ jobs:
         with:
           name: dependency-license-reports
           path: '**/build/reports/dependency-license/*.json'
+          if-no-files-found: error

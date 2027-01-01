@@ -24,14 +24,17 @@ dependencies {
     testRuntimeOnly("org.springframework.boot:spring-boot-starter-web")
 }
 
+val dashboardResourcePath = "static/dashboard/808"
+val buildDashboardUi = xtreamConfig.buildJt808DashboardUi
 // ./gradlew clean build -P xtream.frontend.build.jt-808-server-dashboard-ui.enabled=true
 xtreamCodecFrontendBuild {
-    enabled.set(xtreamConfig.buildJt808DashboardUi)
+    enabled.set(buildDashboardUi)
     group.set("jt808-dashboard-ui")
     description.set("jt808-dashboard-ui")
     frontendProjectDir.set(layout.projectDirectory.dir("../jt-808-server-dashboard-ui"))
     frontendBasePath.set("/dashboard-ui/")
-    backendStaticDir.set(layout.projectDirectory.dir("src/main/resources/static/dashboard/808"))
+    backendStaticDir.set(layout.projectDirectory.dir("src/main/resources/$dashboardResourcePath"))
+    cleanBackendStaticDir.set(true)
 //    commandLineConfigurer {
 ////        commandLine("wsl", "bash", "-c", "echo Hello")
 ////        commandLine("sh", "-c", "echo Hello111111111111111111")
@@ -46,12 +49,24 @@ xtreamCodecFrontendBuild {
 //    }
 }
 
+if (buildDashboardUi) {
+    // 即使 dist 没变，两次复制的目标目录也可能有残留文件。
+    tasks.named("copyFrontendDist") {
+        outputs.upToDateWhen { false }
+    }
+    tasks.processResources {
+        outputs.upToDateWhen { false }
+        doFirst {
+            project.delete(destinationDir.resolve(dashboardResourcePath))
+        }
+    }
+}
+
 tasks.test {
     // 部署测试依赖前端产物和浏览器，需开启控制台前端构建开关并显式运行 dashboardDeploymentTest。
     exclude("**/Jt808DashboardDeploymentTest.class")
 }
 
-val buildDashboardUi = xtreamConfig.buildJt808DashboardUi
 tasks.register<Test>("dashboardDeploymentTest") {
     description = "验证 WebFlux 和 Servlet 控制台部署的生产页面与 API"
     group = "verification"

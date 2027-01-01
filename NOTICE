@@ -8,23 +8,23 @@ Original project code is provided under Apache-2.0. Files with separate license 
 项目状态、免责与第三方商业化 / Project status, disclaimer and third-party commercialization
 https://hylexus.github.io/xtream-codec/disclaimer.html
 
-本声明汇总 xtream-codec 各模块的第三方归属。各条声明适用于发行物中实际包含的相应代码或组件。
-This notice collects third-party attributions across xtream-codec modules. Each attribution applies to the corresponding code or component included in the distribution.
-
 相关著作权归各自的著作权人所有。
 Copyright remains with the respective copyright holders.
 
 本声明仅提供归属信息，不修改任何许可证条款。
 This notice is informational and does not modify any license terms.
 
+===== repository =====
+
+本声明汇总 xtream-codec 各模块的第三方归属。各条声明适用于发行物中实际包含的相应代码或组件。
+This notice collects third-party attributions across xtream-codec modules. Each attribution applies to the corresponding code or component included in the distribution.
+
+===== base core server =====
+
 Spring Framework
 https://github.com/spring-projects/spring-framework
 采用 Apache License, Version 2.0 许可。
 Licensed under the Apache License, Version 2.0.
-
-改编内容包括字符串工具、方法元数据，以及响应式处理器、交换、过滤器和分发抽象。
-Adaptations include string utilities, method metadata and reactive handler,
-exchange, filter and dispatch abstractions.
 
 相关代码已针对 xtream-codec 修改，各源码文件标明了其对应的上游类。
 Modified for xtream-codec; individual source files identify their upstream classes.
@@ -54,6 +54,8 @@ copyright notices and license terms. Your use of the source code for
 these subcomponents is subject to the terms and conditions of the
 subcomponent's license, as noted in the license.txt file.
 
+===== dashboard808 =====
+
 Spring Boot
 https://github.com/spring-projects/spring-boot
 Copyright 2012-2023 the original author or authors.
@@ -76,6 +78,8 @@ This product is licensed to you under the Apache License, Version 2.0
 (the "License"). You may not use this product except in compliance with
 the License.
 
+===== server =====
+
 Project Reactor
 https://github.com/reactor/reactor-core
 Copyright (c) 2018-2021 VMware Inc. or its affiliates, All Rights Reserved.
@@ -85,37 +89,45 @@ Licensed under the Apache License, Version 2.0.
 ReactorThreadFactory 已改编为 XtreamReactorThreadFactory。
 ReactorThreadFactory was adapted as XtreamReactorThreadFactory.
 
+===== base server =====
+
 Spring Boot Admin
 https://github.com/codecentric/spring-boot-admin
 Copyright 2014-2023 the original author or authors.
 采用 Apache License, Version 2.0 许可。
 Licensed under the Apache License, Version 2.0.
 
-改编内容包括 HTTP 代理辅助工具和间隔检查，已针对 xtream-codec 修改。
-Adaptations include HTTP proxy helpers and interval checks, modified for
-xtream-codec.
+相关改编及作者归属见 THIRD-PARTY-SOURCE-NOTICES.txt。
+See THIRD-PARTY-SOURCE-NOTICES.txt for adaptations and author attributions.
 
 源码注释标明了上游类，以及已记录的比较提交。
 Source comments identify the upstream classes and, where recorded,
 comparison commits.
 
-其他源码改编来源包括采用 MIT License 的 SmallChi/JT808、SmallChi/JT1078、
-EyerH264Decoder 和 mazcpnt/maz-g711。
-Further source adaptations include SmallChi/JT808, SmallChi/JT1078,
-EyerH264Decoder and mazcpnt/maz-g711 under the MIT License.
+===== jt808 =====
+
+SmallChi/JT808 (MIT License)
 Copyright (c) 2018 SmallChi(Koike) (JT808)
+
+===== jt1078 =====
+
+SmallChi/JT1078, EyerH264Decoder, mazcpnt/maz-g711 (MIT License)
 Copyright (c) 2019 SmallChi(Koike) (JT1078)
 Copyright (c) 2021 Redknot (EyerH264Decoder)
 Copyright (c) 2021 mz8023yt (maz-g711)
 
+===== jt808 jt1078 =====
+
 这些来源的完整上游授权文本集中在 licenses/source/open_source_licenses.txt，
-在 Java 归档中位于 META-INF/licenses/source/；下文方括号为汇总中的分节名称。
+在 Java 归档中位于 META-INF/licenses/source/。
 Their complete upstream grants are consolidated in licenses/source/open_source_licenses.txt
-under META-INF/licenses/source/ in Java archives; square brackets below identify sections in the summary.
+under META-INF/licenses/source/ in Java archives.
 
 文件对应关系和比较快照记录于 THIRD-PARTY-SOURCE-NOTICES.txt。
 File mappings and comparison snapshots are recorded in
 THIRD-PARTY-SOURCE-NOTICES.txt.
+
+===== jt1078 =====
 
 matrixy/jtt1078-video-server
 https://gitee.com/matrixy/jtt1078-video-server
@@ -147,6 +159,8 @@ The full bilingual license is retained in licenses/source/open_source_licenses.t
 此处的 Mulan 许可归属仅涉及上述已匹配的消息解码器部分。
 The Mulan attribution here covers only the matching message-decoder portions above.
 
+===== dashboard808 =====
+
 Micrometer
 Copyright 2017 VMware, Inc.
 采用 Apache License, Version 2.0 许可。
@@ -158,6 +172,8 @@ The thread-state counting method is adapted from JvmThreadMetrics.
 用于比较的完整 NOTICE 保存在 licenses/source/open_source_licenses.txt [Apache-2.0-Micrometer-NOTICE.txt]。
 The full comparison NOTICE is retained in
 licenses/source/open_source_licenses.txt [Apache-2.0-Micrometer-NOTICE.txt].
+
+===== repository =====
 
 Dashboard UI 目录包含来自 Next UI Vite 模板的代码。
 The Dashboard UI directories contain code from the Next UI Vite template.
@@ -173,10 +189,14 @@ Boot 和 Shadow 应用的 JVM 补充许可见应用归档中的 META-INF/open_so
 Supplemental JVM licenses for Boot and Shadow applications are available at
 META-INF/open_source_licenses.txt in the application archive.
 
+===== jt1078 =====
+
 JT1078 IMA ADPCM 实现包含采用 MPL-2.0 许可的 Symphonia 改编内容；
 详情见 THIRD-PARTY-SOURCE-NOTICES.txt 及随附的源码和许可证。
 The JT1078 IMA ADPCM implementation includes Symphonia adaptations under
 MPL-2.0; see THIRD-PARTY-SOURCE-NOTICES.txt and the supplied source/license.
+
+===== repository =====
 
 jump3r 的上游 Maven POM 声明 LGPL-2.1-or-later。实际捆绑该库的 Boot 和 Shadow
 应用在 META-INF/third-party-sources/jump3r/ 附带同版本源码、声明和重建工具。
