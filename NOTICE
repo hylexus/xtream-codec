@@ -206,7 +206,3 @@ applications that bundle the library include matching sources, notices, and
 the rebuild tool under META-INF/third-party-sources/jump3r/. The tool can also
 replace the nested library in unsigned Spring Boot JARs without a prepended
 launch script.
-
-源码来源及尚待核实的事项记录于源码仓库中的 build-script/license/README.md。
-Source provenance and outstanding verification items are documented in
-build-script/license/README.md in the source repository.

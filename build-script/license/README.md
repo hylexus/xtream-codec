@@ -159,7 +159,7 @@ Unmatched entries are in `dependencies-without-allowed-license.json`; the comple
 
 上游作者归属及比较版本见根 `THIRD-PARTY-SOURCE-NOTICES.txt`。其中的名单说明上游类的作者信息，不表示这些作者参与了当前项目开发，也不能用于确定具体方法的个人作者。派生文件头保留上游版权和已有作者标签；`Modifications Copyright 2024-present the xtream-codec authors.` 仅声明项目修改部分的版权。
 
-根 `NOTICE` 和 `THIRD-PARTY-SOURCE-NOTICES.txt` 中由本项目编写的说明采用中英对照，覆盖适配范围、作者归属、比较版本限制、材料位置和待核实事项。逐文件对应关系使用中英字段标签，路径、版本和作者姓名保留原值。上游版权行、Spring Framework/Boot 转载声明和 G711 源码头引用完整保留原文；项目说明不替代原始许可条款。
+根 `NOTICE` 和 `THIRD-PARTY-SOURCE-NOTICES.txt` 中由本项目编写的说明采用中英对照，涵盖适配范围、作者归属、比较版本限制和许可材料位置。核查记录和[发布待办](#发布待办)由本文维护。逐文件对应关系使用中英字段标签，路径、版本和作者姓名保留原值。上游版权行、Spring Framework/Boot 转载声明和 G711 源码头引用完整保留原文。项目说明不替代原始许可条款。
 
 免费开源、免责声明及自愿注明来源的边界见[完整说明](../../docs/src/disclaimer.md)；必需版权、许可和归属仍按适用条款保留。
 

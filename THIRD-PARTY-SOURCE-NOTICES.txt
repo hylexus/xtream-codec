@@ -24,17 +24,12 @@ The xtream-codec modifications are identified separately in their headers.
 
 ===== jt808 jt1078 dashboard808 =====
 
-其他上游比较快照（审查日期：2026-10-24）
-Further upstream comparison snapshots (reviewed 2026-10-24)
----------------------------------------------------------
-固定比较来源和证据限制见 build-script/license/README.md；完整许可与声明集中在
-licenses/source/open_source_licenses.txt（在 JAR 中位于 META-INF/licenses/source/）。
-Fixed comparison sources and evidence limitations are recorded in build-script/license/README.md;
-complete licenses and notices are consolidated in licenses/source/open_source_licenses.txt
-(META-INF/licenses/source/ in JARs).
-
-下文方括号标注该汇总中的分节名称。
-Square brackets below identify sections within that summary.
+上游许可证与声明 / Upstream licenses and notices
+------------------------------------------------
+下文方括号中的名称对应 licenses/source/open_source_licenses.txt 中的分节。
+在 JAR 中，完整文本位于 META-INF/licenses/source/open_source_licenses.txt。
+Names in square brackets refer to sections in licenses/source/open_source_licenses.txt.
+In JARs, the full text is available at META-INF/licenses/source/open_source_licenses.txt.
 
 ===== jt1078 =====
 
@@ -102,9 +97,6 @@ frame-interval handling to project headers, sessions and 6/10-byte SIMs.
 此处的 Mulan 许可归属以该固定快照为依据，仅涉及上述已匹配的解码器部分。
 The Mulan attribution here is based on that fixed snapshot and covers only
 the matching decoder portions above.
-
-快照比较依据见 build-script/license/README.md。
-Snapshot comparison evidence is recorded in build-script/license/README.md.
 
 完整上游许可证：licenses/source/open_source_licenses.txt [MulanPSL-2.0-sky.txt]。
 Full upstream license: licenses/source/open_source_licenses.txt [MulanPSL-2.0-sky.txt].
@@ -422,16 +414,6 @@ XtreamReactorThreadFactory.java
 Copyright (c) 2018-2021 VMware Inc. or its affiliates, All Rights Reserved.
 上游类作者 / Upstream class authors: Simon Baslé
 
-===== base core server dashboard808 jt808 jt1078 =====
-
-其他源码来源及待核实事项记录于 build-script/license/README.md。
-Other source provenance and outstanding verification items are recorded in
-build-script/license/README.md.
-
-本归属清单不表示这些待办已解决，也不修改适用的许可证。
-This attribution list does not resolve those outstanding items
-or modify the applicable licenses.
-
 ===== jt1078 =====
 
 Symphonia / JT1078 IMA ADPCM
@@ -458,7 +440,3 @@ META-INF/third-party-sources/adpcm/ and the MPL under META-INF/licenses/.
 matrixy 比较来源的授权单独保留；MPL 声明不代表其他来源授予权利。
 The matrixy comparison grant is retained separately; the MPL notice
 does not grant rights on behalf of other sources.
-
-当前源码比较及历史 Microchip 引用的核对记录见 build-script/license/README.md 的音频来源记录。
-The current-source comparison and review of the historical Microchip reference
-are recorded in the audio source section of build-script/license/README.md.
