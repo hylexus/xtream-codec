@@ -1,6 +1,6 @@
 {
   "name": "xtream-codec",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "docs for xtream-codec",
   "license": "Apache-2.0",
   "packageManager": "pnpm@12.30.1",

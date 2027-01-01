@@ -5,7 +5,7 @@ article: false
 
 # Latest
 
-## 0.11.0 (待发布)
+## 0.11.0 (2027-01-01)
 
 ### 🎯 Highlights
 
