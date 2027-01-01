@@ -354,6 +354,16 @@ tasks.register("enforceCiLicenses") {
 
 
 // region Maven
+if (xtreamConfig.centralPortalMavenRepoEnabled) {
+    // 等本次构建中的所有模块构建、打包成功后再上传，单独补传时不引入其他模块的任务。
+    val buildsAndBundles = allprojects.map { it.tasks.named { name -> name == "build" || name == "bundleForUpload" } }
+    configure(subprojects) {
+        tasks.named { it == "publishToMavenCentralPortal" }.configureEach {
+            mustRunAfter(buildsAndBundles)
+        }
+    }
+}
+
 // 根目录保留全项目声明，归档只取公共前言和当前模块的分节。
 val noticeScopes = mapOf(
     "xtream-codec-base" to "base",
@@ -579,9 +589,8 @@ configure(subprojects) {
         if (xtreamConfig.centralPortalMavenRepoEnabled) {
             pluginManager.apply("io.gitee.pkmer.pkmerboot-central-publisher")
             tasks.withType<io.gitee.pkmer.tasks.BundleTask>().configureEach {
-                dependsOn(tasks.test, tasks.checkstyleTest, tasks.checkstyleMain)
-                // 只有部分模块有这两个任务
-                dependsOn(tasks.matching { it.name in setOf("compileJmhJava", "checkstyleJmh") })
+                // 插件将整个 build 目录声明为输入，需等待模块的所有检查（含 testWithoutJackson）。
+                dependsOn(tasks.check)
             }
             // 延迟配置，在插件完全应用后再执行
             afterEvaluate {
