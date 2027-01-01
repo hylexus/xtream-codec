@@ -1,1 +1,45 @@
-// place your custom styles here
+// 两层代码雨按各自的图块高度循环，中央留出标志和正文的阅读空间。
+.vp-blog-home .vp-blog-hero.hero-fullscreen {
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background: url("./binary-rain.svg") repeat;
+    background-size: var(--rain-size) var(--rain-size);
+    mask-image: radial-gradient(ellipse 680px 340px at 50% calc(50% + 60px), transparent 70%, #000);
+
+    @media (max-width: 760px) {
+      mask-image: radial-gradient(ellipse 80% 325px at 50% calc(50% + 30px), transparent 76%, #000);
+    }
+  }
+
+  &::before {
+    --rain-size: 864px;
+    background-position: center;
+    opacity: .56;
+  }
+
+  &::after {
+    --rain-size: 576px;
+    background-position: center 40%;
+    opacity: .25;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    &::before {
+      animation: binary-rain 24s linear -9s infinite;
+    }
+
+    &::after {
+      animation: binary-rain 36s linear -3s infinite;
+    }
+  }
+}
+
+@keyframes binary-rain {
+  from { background-position-y: 0; }
+  to { background-position-y: var(--rain-size); }
+}

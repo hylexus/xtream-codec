@@ -22,7 +22,7 @@ tag:
 <dependency>
     <groupId>io.github.hylexus.xtream</groupId>
     <artifactId>xtream-codec-core</artifactId>
-    <version>0.10.0</version>
+    <version>0.11.0</version>
 </dependency>
 ```
 
@@ -30,7 +30,7 @@ tag:
 
 ```groovy
 
-api("io.github.hylexus.xtream:xtream-codec-core:0.10.0")
+api("io.github.hylexus.xtream:xtream-codec-core:0.11.0")
 ```
 
 :::
@@ -158,7 +158,7 @@ public class DebugMsg04ForDecode {
 
 ```java
 public class Jt808CodecTest {
-    final EntityCodec entityCodec = new EntityCodec();
+    final EntityCodec entityCodec = EntityCodec.DEFAULT;
 
     @Test
     void test() {

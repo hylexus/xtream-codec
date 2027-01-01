@@ -49,6 +49,8 @@ article: false
 
 ### 导入IDEA
 
+如果 IntelliJ IDEA 2026.1 打开项目时报错，可临时禁用内置的 `Spark` 插件。问题详情见 [IDEA-386409](https://youtrack.jetbrains.com/issue/IDEA-386409)。
+
 - 1). 项目 **JDK** 版本配置
 
 ![当前项目 JDK 版本](/img/faq/building-from-source/idea-0.png)

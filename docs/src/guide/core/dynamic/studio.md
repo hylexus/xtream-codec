@@ -204,43 +204,25 @@ CODEC_API_TARGET=http://127.0.0.1:9000 pnpm dev
 
 ## 界面预览
 
-下面以“位字段与嵌套集合”和“808 · 0200 位置汇报”两个内置样例展示操作界面。截图使用深色主题。
-
 ### 位字段与嵌套集合
 
-**可视化结构与编码值。** 左侧编辑字段顺序、位宽和嵌套结构，右侧填写本次编码的 JSON 值；标记为 AUTO 的负载长度自动回填。左边栏管理服务器报文，顶部标签可同时打开多份文档。
+在“示例”中选择“位字段与嵌套集合”。在“可视化”页签中展开 `payload`，可以直接修改数组元素。右侧“编码值”显示对应的 JSON，编码时 Studio 会自动回填负载长度 `length`。
 
-![Studio 基础报文：可视化编辑位字段、嵌套结构和编码值](/img/readme/xtream-codec-studio-demo-01-01.png)
+![在可视化编辑器中查看嵌套数组和对应的编码值](/img/readme/studio-visual-editor.png)
 
-**DSL JSON。** 切换到“DSL JSON”可直接编辑完整定义，修改后点击“应用定义”；结构定义和右侧编码值分别维护。完整配置步骤见[入门教程](./quick-start.md)。
+切换到“DSL JSON”，可以看到 `version` 和 `flags` 分别占 3 位和 5 位。修改结构后点击“应用定义”。完整配置步骤见[入门教程](./quick-start.md)。
 
-![Studio 基础报文：DSL JSON 定义与独立的编码值](/img/readme/xtream-codec-studio-demo-01-02.png)
+![在 DSL JSON 中定义位宽和负载长度回填规则](/img/readme/studio-dsl.png)
 
-**HEX 与字段跟踪。** 编码或解码后，在运行面板对照 HEX DUMP 和 FIELD TRACE。图中选中 `payload.items[1].value`，对应字节 `56 78`，还可查看 bit、不同字符编码及整数解释。
+将 `b10702011234025678` 粘贴到“解码字节”，点击“解码为字段值”。在运行面板的“HEX 与字段跟踪”中选中 `payload.items[0].value`，左侧会高亮 `12 34`，对应十进制值 `4660`。也可以点击字节反查字段。
 
-![Studio 基础报文：HEX 字节与嵌套数组字段联动定位](/img/readme/xtream-codec-studio-demo-01-03.png)
-
-**完整响应。** 展开运行面板并切换到“完整响应”，可查看字段值、HEX、消费字节数和 Trace 等原始结果。
-
-![Studio 基础报文：完整 JSON 响应与运行快照](/img/readme/xtream-codec-studio-demo-01-04.png)
+![选中第一条数据的 value，查看高亮字节、二进制位和数值](/img/readme/studio-field-trace.png)
 
 ### JT/T 808 0200 位置汇报
 
-**多版本结构与业务值。** 0200 样例使用同一份定义支持 2013 / 2019，截图选择目标版本 `2019`；可编辑终端 ID、流水号和位置数据，消息 ID、消息体长度等字段自动生成。
+选择“808 · 0200 位置汇报”，将协议版本设为 `2019`，点击“编码为 HEX”。在字段树中选中 `bodyLength`，可以看到它横跨 `40 26` 两个字节。消息体长度只占低 10 位，值为 `38` 字节。左侧的位预览标出了这 10 位的位置。
 
-![Studio JT/T 808 0200：2019 版可视化结构与位置汇报编码值](/img/readme/xtream-codec-studio-808-0200-01.png)
-
-**查看协议 DSL。** 在 JSON 中查看固定值、版本条件和字段配置，再按自己的协议修改。更多配置方式见[常用报文配置示例](./examples.md)。
-
-![Studio JT/T 808 0200：包含固定值和多版本字段的 DSL JSON](/img/readme/xtream-codec-studio-808-0200-02.png)
-
-**运行结果与校验。** 运行面板展示校验结果、报文字节和字段树；选中 `body.direction` 可定位对应的两个字节，并对照字段值。
-
-![Studio JT/T 808 0200：校验结果、位置字段和 HEX 联动定位](/img/readme/xtream-codec-studio-808-0200-03.png)
-
-**位段与 TLV 明细。** 展开运行面板，可检查消息体长度的 10 bit 位段、附加信息的 Tag / Length / Value 以及校验码。图中高亮的 `bodyLength` 与其他消息体属性共享字节，bit 预览会标明它实际占用的位置。
-
-![Studio JT/T 808 0200：消息体长度位段、TLV 附加信息和校验码](/img/readme/xtream-codec-studio-808-0200-04.png)
+![JT/T 808 消息体属性中属于 bodyLength 的 10 位](/img/readme/studio-808-body-length.png)
 
 ## 启动问题排查
 

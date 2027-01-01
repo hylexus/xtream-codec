@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="435" viewBox="0 0 1100 435" role="img" aria-label="xtream-codec 模块使用路径">
+  <defs>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto">
+      <path d="M0 0L6 3L0 6Z" fill="#6FA5FF"/>
+    </marker>
+  </defs>
+  <rect width="1100" height="435" rx="20" fill="#101E36"/>
+  <g fill="none" stroke="#6FA5FF" stroke-width="2.5" marker-end="url(#arrow)">
+    <path d="M206 192H260"/>
+    <path d="M478 192H492Q508 192 508 176V85Q508 69 524 69H536"/>
+    <path d="M478 192H492Q508 192 508 208V230Q508 246 524 246H536"/>
+    <path d="M762 246H779Q795 246 795 230V144Q795 128 811 128H822"/>
+    <path d="M762 246H822"/>
+    <path d="M762 246H779Q795 246 795 262V348Q795 364 811 364H822"/>
+  </g>
+  <g text-anchor="middle" font-family="system-ui, sans-serif" font-size="19" fill="#BCD1EA">
+    <g transform="translate(42 151)">
+      <rect width="164" height="82" rx="14" fill="#20365A" stroke="#658DF1"/>
+      <text x="82" y="34" font-weight="600" font-size="24" fill="#F1F7FF">Base</text>
+      <text x="82" y="62">公共基础类型</text>
+    </g>
+    <g transform="translate(266 151)">
+      <rect width="212" height="82" rx="14" fill="#103C48" stroke="#37D3C5"/>
+      <text x="106" y="34" font-weight="600" font-size="24" fill="#F1F7FF">Core</text>
+      <text x="106" y="62">注解 · 动态 DSL</text>
+    </g>
+    <g transform="translate(542 28)">
+      <rect width="220" height="82" rx="14" fill="#103C48" stroke="#37D3C5"/>
+      <text x="110" y="34" font-weight="600" font-size="24" fill="#F1F7FF">Codec Studio</text>
+      <text x="110" y="62">可视化报文调试</text>
+    </g>
+    <g transform="translate(542 205)">
+      <rect width="220" height="82" rx="14" fill="#20365A" stroke="#658DF1"/>
+      <text x="110" y="34" font-weight="600" font-size="24" fill="#F1F7FF">Server</text>
+      <text x="110" y="62">TCP / UDP</text>
+    </g>
+    <g transform="translate(828 87)">
+      <rect width="228" height="82" rx="14" fill="#20365A" stroke="#658DF1"/>
+      <text x="114" y="34" font-weight="600" font-size="24" fill="#F1F7FF">自定义协议</text>
+      <text x="114" y="62">请求路由与处理</text>
+    </g>
+    <g transform="translate(828 205)">
+      <rect width="228" height="82" rx="14" fill="#103C48" stroke="#37D3C5"/>
+      <text x="114" y="34" font-weight="600" font-size="24" fill="#F1F7FF">JT/T 808</text>
+      <text x="114" y="62">Starter + Dashboard</text>
+    </g>
+    <g transform="translate(828 323)">
+      <rect width="228" height="82" rx="14" fill="#1D2A42" stroke="#8896B5" stroke-dasharray="6 5"/>
+      <text x="114" y="34" font-weight="600" font-size="24" fill="#F1F7FF">JT/T 1078</text>
+      <text x="114" y="62">开发中</text>
+    </g>
+  </g>
+</svg>

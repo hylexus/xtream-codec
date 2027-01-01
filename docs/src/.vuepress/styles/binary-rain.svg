@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="864" height="864" viewBox="0 0 864 864">
+  <defs>
+    <linearGradient id="aqua" x2="0" y2="1">
+      <stop stop-color="#25cfc8" stop-opacity="0"/>
+      <stop offset=".75" stop-color="#34dfd5" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#a5fff3"/>
+    </linearGradient>
+    <linearGradient id="blue" x2="0" y2="1">
+      <stop stop-color="#558bff" stop-opacity="0"/>
+      <stop offset=".75" stop-color="#669eff" stop-opacity=".65"/>
+      <stop offset="1" stop-color="#bfddff"/>
+    </linearGradient>
+    <text id="long" x="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0" y="0 21 42 63 84 105 126 147 168 189 210 231 252 273 294 315">0100110101100101</text>
+    <text id="medium" x="0 0 0 0 0 0 0 0 0 0 0" y="0 21 42 63 84 105 126 147 168 189 210">11010010110</text>
+    <text id="short" x="0 0 0 0 0 0 0" y="0 21 42 63 84 105 126">1001011</text>
+  </defs>
+  <g font-family="monospace" font-size="15" text-anchor="middle">
+    <g fill="url(#aqua)">
+      <use href="#long" x="36" y="64"/>
+      <use href="#short" x="108" y="420" opacity=".55"/>
+      <use href="#medium" x="252" y="586" opacity=".8"/>
+      <use href="#short" x="396" y="155"/>
+      <use href="#long" x="540" y="456" opacity=".65"/>
+      <use href="#medium" x="684" y="73" opacity=".5"/>
+      <use href="#short" x="756" y="365" opacity=".88"/>
+    </g>
+    <g fill="url(#blue)">
+      <use href="#short" x="36" y="670" opacity=".6"/>
+      <use href="#medium" x="180" y="307"/>
+      <use href="#long" x="324" y="52" opacity=".85"/>
+      <use href="#short" x="468" y="562" opacity=".75"/>
+      <use href="#medium" x="612" y="185" opacity=".9"/>
+      <use href="#long" x="684" y="521"/>
+      <use href="#short" x="828" y="110" opacity=".65"/>
+    </g>
+  </g>
+</svg>
