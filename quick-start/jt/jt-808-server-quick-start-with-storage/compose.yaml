@@ -27,7 +27,7 @@ x-app-env: &app-env
 
 services:
   mysql:
-    image: mysql:9.7.2
+    image: m.daocloud.io/docker.io/library/mysql:9.7.2
     environment:
       MYSQL_DATABASE: jt_808
       MYSQL_USER: ${MYSQL_USERNAME:-jt}
@@ -48,7 +48,7 @@ services:
       retries: 30
 
   rustfs:
-    image: rustfs/rustfs:1.0.7
+    image: m.daocloud.io/docker.io/rustfs/rustfs:1.0.7
     environment:
       RUSTFS_VOLUMES: /data
       RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:-jt808-demo}

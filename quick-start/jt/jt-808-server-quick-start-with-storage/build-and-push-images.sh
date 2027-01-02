@@ -29,6 +29,7 @@ for mode in blocking nonblocking; do
     docker buildx build --platform linux/amd64,linux/arm64 \
         --provenance=false \
         --tag "$prefix/${module}:$version" \
+        --tag "$prefix/${module}:latest" \
         --file "quick-start/jt/$module/docker/Dockerfile" \
         --push "quick-start/jt/$module"
 done
